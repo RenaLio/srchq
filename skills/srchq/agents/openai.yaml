@@ -1,0 +1,7 @@
+interface:
+  display_name: "srchq"
+  short_description: "Web search and page fetch via the srchq CLI"
+policy:
+  # Tool skill: it should fire on its own when a task needs the web.
+  # (grill-with-docs sets false for its interactive workflow; we want the opposite.)
+  allow_implicit_invocation: true
