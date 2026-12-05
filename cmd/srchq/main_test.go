@@ -120,7 +120,6 @@ func TestRunExaKeylessAttemptedWithoutKey(t *testing.T) {
 mcp_url = "http://127.0.0.1:1"
 `)
 
-
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"search", "q", "-p", "exa", "--json"}, &stdout, &stderr)
 	if code != 3 {

@@ -124,7 +124,6 @@ func TestInitFileFailsWhenExists(t *testing.T) {
 	}
 }
 
-
 func TestLoadValidatesExtractDepth(t *testing.T) {
 	p := writeTemp(t, `
 [providers.tavily]

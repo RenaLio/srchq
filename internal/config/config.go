@@ -273,4 +273,3 @@ func InitFile(path string) error {
 	}
 	return os.WriteFile(path, []byte(initTemplate), 0o600)
 }
-

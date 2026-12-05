@@ -15,7 +15,7 @@ func newConfigCmd() *cobra.Command {
 		Short: "Manage the config file",
 		Long: `Manage the config file: write an init template or print its path.
 The config file itself is never displayed — it may contain plaintext keys;
-use `+"`config path`"+` to locate it and edit it by hand.`,
+use ` + "`config path`" + ` to locate it and edit it by hand.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			flagPath, _ := cmd.Flags().GetString("config")
