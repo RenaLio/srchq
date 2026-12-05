@@ -13,6 +13,7 @@ DeepSeek Tools API 的 srchq 适配器。**仅 keyed**：上游无 keyless/匿�
 
 - Search API：https://api-docs.deepseek.com/zh-cn/api/search
 - Fetch API：https://api-docs.deepseek.com/zh-cn/api/fetch
+- Balance API（余额查询）：https://api-docs.deepseek.com/zh-cn/api/get-user-balance
 - 搜索语法（query 操作符）：https://api-docs.deepseek.com/zh-cn/guides/search
 - 定价：https://api-docs.deepseek.com/zh-cn/quick_start/pricing
 
@@ -20,6 +21,7 @@ Markdown 版：
 
 - Search API：https://api-docs.deepseek.com/zh-cn/api/search.md
 - Fetch API：https://api-docs.deepseek.com/zh-cn/api/fetch.md
+- Balance API：https://api-docs.deepseek.com/zh-cn/api/get-user-balance.md
 - 指南：https://api-docs.deepseek.com/zh-cn/guides/search.md
 
 ## 参数映射（search）

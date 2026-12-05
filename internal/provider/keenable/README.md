@@ -16,6 +16,7 @@ keyless 为一等公民设计——专门的 public 端点 + 应用标识头。
 
 - Search API：https://docs.keenable.ai/api-reference/search
 - Fetch API：https://docs.keenable.ai/api-reference/fetch-post
+- Billing API（余额查询）：https://docs.keenable.ai/api-reference/billing
 - 认证（含 device login 取 key）：https://docs.keenable.ai/authentication
 - 限流：https://docs.keenable.ai/rate-limits
 
@@ -23,6 +24,7 @@ Markdown 版：
 
 - Search API：https://docs.keenable.ai/api-reference/search.md
 - Fetch API：https://docs.keenable.ai/api-reference/fetch-post.md
+- Billing API：https://docs.keenable.ai/api-reference/billing.md
 - 文档索引：https://docs.keenable.ai/llms.txt
 
 ## 参数映射（search）

@@ -14,12 +14,14 @@ Tavily 的 srchq 适配器：同一份认证与连接配置服务两个领域。
 
 - Search 端点：https://docs.tavily.com/documentation/api-reference/endpoint/search
 - Extract 端点：https://docs.tavily.com/documentation/api-reference/endpoint/extract
+- Usage 端点（额度查询）：https://docs.tavily.com/documentation/api-reference/endpoint/usage
 - Keyless：https://docs.tavily.com/documentation/keyless
 
 Markdown 版：
 
 - Search 端点：https://docs.tavily.com/documentation/api-reference/endpoint/search.md
 - Extract 端点：https://docs.tavily.com/documentation/api-reference/endpoint/extract.md
+- Usage 端点：https://docs.tavily.com/documentation/api-reference/endpoint/usage.md
 - Keyless：https://docs.tavily.com/documentation/keyless.md
 
 文档索引：
