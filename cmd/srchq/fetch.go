@@ -24,8 +24,9 @@ const maxFetchURLs = 10
 
 func newFetchCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   `fetch <url> [url...]`,
-		Short: "Fetch clean page content by URL (tavily → exa → local fallback)",
+		Use:        `fetch <url> [url...]`,
+		Short:      "Fetch clean page content by URL (tavily → exa → local fallback)",
+		SuggestFor: []string{"extract"},
 		Example: `  srchq fetch https://hono.dev/docs/api/routing
   srchq fetch https://a.com https://b.com --json
   srchq fetch https://example.com -p local --explain`,

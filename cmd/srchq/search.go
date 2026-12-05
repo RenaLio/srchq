@@ -21,8 +21,9 @@ import (
 
 func newSearchCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   `search "query"`,
-		Short: "Web search via a provider fallback chain (Tavily → Exa)",
+		Use:        `search "query"`,
+		Short:      "Web search via a provider fallback chain (Tavily → Exa)",
+		SuggestFor: []string{"query"},
 		Example: `  srchq search "hono routing" -n 5
   srchq search "hono routing" --json
   srchq search "hono routing" -p exa --explain`,
