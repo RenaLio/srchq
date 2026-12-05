@@ -67,6 +67,7 @@ fallback chain for everything that touches the web.
 
   search  web search via Tavily / Exa, tried as a fallback chain
   fetch   clean page content by URL (local direct connection as last resort)
+  status  show effective config and provider modes (no network)
 
 More capabilities (library docs, code lookup, and friends) plug into the
 same chain as they land. Every result reports which provider answered and
@@ -81,5 +82,6 @@ zero configuration — keyless access is built in.`,
 	root.AddCommand(newSearchCmd())
 	root.AddCommand(newFetchCmd())
 	root.AddCommand(newConfigCmd())
+	root.AddCommand(newStatusCmd())
 	return root
 }
