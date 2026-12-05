@@ -112,6 +112,9 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		loc.UserAgent = local.UserAgentFor(uaValue)
 	}
 	loc.Concurrency = cfg.Engine.Concurrency
+	if cfg.Providers.Local.SupportsPDF != nil {
+		loc.PDFSupport = *cfg.Providers.Local.SupportsPDF
+	}
 	eng := fetch.New([]fetch.Provider{
 		newFetchTavily(cfg),
 		newFetchExa(cfg),
@@ -196,6 +199,9 @@ func newFetchTavily(cfg *config.Config) *fetchtavily.Provider {
 		p.BaseURL,
 	)
 	p.ExtractDepth = cfg.Providers.Tavily.ExtractDepth
+	if cfg.Providers.Tavily.SupportsPDF != nil {
+		p.PDFSupport = *cfg.Providers.Tavily.SupportsPDF
+	}
 	return p
 }
 
@@ -211,5 +217,8 @@ func newFetchExa(cfg *config.Config) *fetchexa.Provider {
 		cfg.Providers.Exa.MCPURL,
 		p.MCPURL,
 	)
+	if cfg.Providers.Exa.SupportsPDF != nil {
+		p.PDFSupport = *cfg.Providers.Exa.SupportsPDF
+	}
 	return p
 }

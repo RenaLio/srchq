@@ -31,6 +31,9 @@
 # extract_depth = "basic"
 #     默认：basic（fetch 的 Extract 深度）
 #     可选：basic | advanced（advanced 消耗 2 credits/5 成功 URL）
+# supports_pdf = false
+#     默认：false（tavily extract 对 PDF 会把二进制垃圾标成成功，实测；
+#     上游修复后无需改代码，在这里开 true 即可）
 
 [providers.exa]
 # key = "exa-xxx"
@@ -41,6 +44,8 @@
 # mcp_url = "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa"
 #     默认：如上（keyless MCP 路径的端点，fetch/search 共用；
 #     显式 tools 列表会替换默认工具集，自定义时务必带全）
+# supports_pdf = true
+#     默认：true（keyed REST 与 keyless MCP 都能可靠提取 PDF 文本）
 
 [providers.local]
 # user_agent = "chrome"
@@ -48,6 +53,8 @@
 #     可选：chrome | curl | srchq | 任意自定义串
 # allow_private = true
 #     默认：true（允许抓取内网地址——本地 CLI 的设计）
+# supports_pdf = false
+#     默认：false（Content-Type 白名单在下载前就拒绝 application/pdf）
 #     gateway 部署必须设 false（SSRF，见 M6 说明；guard 随触发实现）
 # 抽取管线：readability 主内容识别 → HTML 转 Markdown（format: markdown）；
 # readability 失败的页面回退为纯文本剥离（format: text）

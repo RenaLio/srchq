@@ -52,17 +52,20 @@ type TavilyConfig struct {
 	BaseURL      string `toml:"base_url"`
 	SearchDepth  string `toml:"search_depth"`
 	ExtractDepth string `toml:"extract_depth"`
+	SupportsPDF  *bool  `toml:"supports_pdf"`
 }
 
 type ExaConfig struct {
-	Key     string `toml:"key"`
-	BaseURL string `toml:"base_url"`
-	MCPURL  string `toml:"mcp_url"`
+	Key         string `toml:"key"`
+	BaseURL     string `toml:"base_url"`
+	MCPURL      string `toml:"mcp_url"`
+	SupportsPDF *bool  `toml:"supports_pdf"`
 }
 
 type LocalConfig struct {
 	UserAgent    string `toml:"user_agent"`
 	AllowPrivate *bool  `toml:"allow_private"`
+	SupportsPDF  *bool  `toml:"supports_pdf"`
 }
 
 type Defaults struct {

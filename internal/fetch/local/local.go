@@ -29,7 +29,11 @@ const (
 )
 
 type Provider struct {
-	Client      *http.Client
+	Client *http.Client
+	// PDFSupport is the configurable PDF capability flag (config key
+	// supports_pdf). The code default is false: the content-type whitelist
+	// rejects application/pdf before any download.
+	PDFSupport  bool
 	UserAgent   string
 	Concurrency int
 }
@@ -73,8 +77,10 @@ func UserAgentFor(name string) string {
 func (p *Provider) Name() string     { return "local" }
 func (p *Provider) Configured() bool { return true }
 
-// The content-type whitelist rejects application/pdf before any download.
-func (p *Provider) SupportsPDF() bool { return false }
+// PDFSupport is the configurable PDF capability flag (config key
+// supports_pdf). The code default is false: the content-type whitelist
+// rejects application/pdf before any download.
+func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
 
 func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fetch.Page, error) {
 	pages := make([]fetch.Page, len(urls))

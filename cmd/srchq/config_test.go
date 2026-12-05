@@ -24,6 +24,40 @@ func writeConfig(t *testing.T, content string) {
 	t.Setenv("SRCHQ_CONFIG", p)
 }
 
+func TestFetchPDFSupportFromConfig(t *testing.T) {
+	writeConfig(t, `
+[providers.tavily]
+supports_pdf = true
+`)
+	fetchMockTavily(t, `{"results":[{"url":"https://x/doc.pdf","raw_content":"pdf text"}]}`)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://x/doc.pdf", "-p", "tavily", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !resp.Pages[0].Page.OK || resp.Pages[0].Page.Content != "pdf text" {
+		t.Fatalf("page = %+v, want ok via configured supports_pdf", resp.Pages[0])
+	}
+}
+
+func TestFetchPDFUnsupportedByDefault(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://x/doc.pdf","raw_content":"garbage"}]}`)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://x/doc.pdf", "-p", "tavily"}, &stdout, &stderr)
+	if code != 3 {
+		t.Fatalf("exit = %d, want 3; stdout = %s stderr = %s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "PDF extraction not supported") {
+		t.Errorf("stdout = %q, want PDF rejection", stdout.String())
+	}
+}
+
 func TestFetchOrderFromConfig(t *testing.T) {
 	writeConfig(t, `
 [defaults]

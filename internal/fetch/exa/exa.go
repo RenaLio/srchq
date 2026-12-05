@@ -30,23 +30,26 @@ type Provider struct {
 	APIKey  string
 	BaseURL string // REST /contents, used with a key
 	MCPURL  string // hosted MCP server, used keyless
-	Client  *http.Client
+	// PDFSupport is the configurable PDF capability flag (config key
+	// supports_pdf). Both the keyed REST path and the keyless MCP tool
+	// extract PDFs reliably, so the code default is true.
+	PDFSupport bool
+	Client     *http.Client
 }
 
 func New(apiKey string) *Provider {
 	return &Provider{
-		APIKey:  apiKey,
-		BaseURL: DefaultBaseURL,
-		MCPURL:  DefaultMCPURL,
-		Client:  &http.Client{},
+		APIKey:     apiKey,
+		BaseURL:    DefaultBaseURL,
+		MCPURL:     DefaultMCPURL,
+		PDFSupport: true,
+		Client:     &http.Client{},
 	}
 }
 
 func (p *Provider) Name() string { return "exa" }
 
-// Both the keyed REST /contents path and the keyless MCP web_fetch_exa tool
-// extract text from PDFs reliably.
-func (p *Provider) SupportsPDF() bool { return true }
+func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
 
 // REST requires an API key, but the hosted MCP server works keyless with
 // rate limits, so the provider is always usable.
