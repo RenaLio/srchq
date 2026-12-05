@@ -11,7 +11,8 @@ import (
 	"github.com/RenaLio/srchq/internal/search"
 )
 
-const version = "0.0.1"
+// version 由 release workflow 通过 -ldflags "-X main.version=..." 注入。
+var version = "0.0.1"
 
 type exitError struct {
 	code int

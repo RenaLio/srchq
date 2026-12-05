@@ -1,0 +1,85 @@
+name: release
+
+# push v* tag 触发：为 macOS/Linux/Windows 的 amd64+arm64 编译并发布 Release。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  BINARY: srchq
+
+jobs:
+  build:
+    name: build ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          EXT=""
+          [ "$GOOS" = "windows" ] && EXT=".exe"
+          VERSION="${VERSION#v}"   # 模板自带 v 前缀，注入值剥掉避免 vv
+          OUT="dist/${BINARY}-${VERSION}-${GOOS}-${GOARCH}${EXT}"
+          CGO_ENABLED=0 go build -trimpath \
+            -ldflags "-s -w -X main.version=${VERSION}" \
+            -o "$OUT" ./cmd/srchq
+
+      - name: Package (tar.gz for unix, zip for windows)
+        env:
+          GOOS: ${{ matrix.goos }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          cd dist
+          NAME="${BINARY}-${VERSION}-${GOOS}-${{ matrix.goarch }}"
+          if [ "$GOOS" = "windows" ]; then
+            zip -q "${NAME}.zip" "${NAME}.exe"
+          else
+            tar -czf "${NAME}.tar.gz" "${NAME}"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BINARY }}-${{ github.ref_name }}-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+          retention-days: 1
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release and upload archives
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+          generate_release_notes: true
