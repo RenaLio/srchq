@@ -145,21 +145,33 @@ func TestFetchCapsAtMaxTryProviderNum(t *testing.T) {
 	}
 }
 
-func TestFetchProviderCapCountsSlotsNotAttempts(t *testing.T) {
+func TestFetchCapSkipsUnconfiguredWithoutConsumingQuota(t *testing.T) {
 	a := &fakeProvider{name: "a", configured: false}
 	b := &fakeProvider{name: "b", configured: false}
 	c := &fakeProvider{name: "c", configured: false}
 	d := &fakeProvider{name: "d", configured: true, pages: []Page{{URL: "u1", OK: true, Content: "x"}}}
 
-	resp, err := New(providers(a, b, c, d)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", false)
+	resp, err := New(providers(a, b, c, d)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if d.calls != 0 {
-		t.Errorf("fourth provider calls = %d, want 0 (cap counts slots by position, not attempts)", d.calls)
+	if d.calls != 1 {
+		t.Errorf("fourth provider calls = %d, want 1 (unconfigured skips do not consume cap quota)", d.calls)
 	}
-	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "not configured" {
-		t.Fatalf("page = %+v", resp.Pages[0])
+	if !resp.Pages[0].Page.OK || resp.Pages[0].Source != "d" {
+		t.Fatalf("page = %+v, want served by d", resp.Pages[0])
+	}
+	if len(resp.Pages[0].Attempts) != 4 {
+		t.Fatalf("attempts = %d, want 4 (3 skips + d's success)", len(resp.Pages[0].Attempts))
+	}
+	for _, att := range resp.Pages[0].Attempts[:3] {
+		if att.Attempted {
+			t.Errorf("unconfigured attempt must not be marked attempted: %+v", att)
+		}
+	}
+	last := resp.Pages[0].Attempts[3]
+	if !last.Attempted || !last.OK {
+		t.Errorf("last attempt = %+v, want attempted+ok (d)", last)
 	}
 }
 

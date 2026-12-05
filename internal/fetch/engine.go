@@ -35,9 +35,6 @@ func (e *Engine) Fetch(ctx context.Context, urls []string, maxChars int, order [
 	if err != nil {
 		return resp, err
 	}
-	if len(providers) > maxTryProviderNum {
-		providers = providers[:maxTryProviderNum]
-	}
 
 	items := make([]*tracked, len(urls))
 	for i, u := range urls {
@@ -45,8 +42,14 @@ func (e *Engine) Fetch(ctx context.Context, urls []string, maxChars int, order [
 	}
 	remaining := len(urls)
 
+	// maxTryProviderNum 按实际尝试的可用 provider 计数；
+	// 未配置（不可行）的跳过，不占名额。
+	attempted := 0
 	for _, p := range providers {
 		if remaining == 0 {
+			break
+		}
+		if attempted >= maxTryProviderNum {
 			break
 		}
 		if !p.Configured() {
@@ -59,6 +62,7 @@ func (e *Engine) Fetch(ctx context.Context, urls []string, maxChars int, order [
 			}
 			continue
 		}
+		attempted++
 
 		pending := pendingURLs(items)
 		if len(pending) == 0 {
