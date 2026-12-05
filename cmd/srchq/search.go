@@ -162,7 +162,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 	}
 
 	mode := "order"
-	var aggOrder []string
+	aggOrder := cfg.Defaults.SearchOrder
 	if providerName != "" {
 		mode = "single"
 	}
@@ -180,6 +180,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 			}
 			aggOrder = ord[:n]
 		} else {
+			names := make([]string, 0, len(strings.Split(aggSpec, ",")))
 			for _, name := range strings.Split(aggSpec, ",") {
 				name = strings.TrimSpace(name)
 				if name == "" {
@@ -188,11 +189,12 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 				if name != "tavily" && name != "exa" {
 					return fmt.Errorf("unknown provider %q in --aggregate", name)
 				}
-				aggOrder = append(aggOrder, name)
+				names = append(names, name)
 			}
-			if len(aggOrder) == 0 {
+			if len(names) == 0 {
 				return fmt.Errorf("--aggregate: no providers specified")
 			}
+			aggOrder = names
 		}
 	}
 
@@ -242,7 +244,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
 	defer cancel()
 
-	searchResp, serr := eng.Search(ctx, req, mode, providerName, cfg.Defaults.SearchOrder)
+	searchResp, serr := eng.Search(ctx, req, mode, providerName, aggOrder)
 	searchResp.Filters = filters
 
 	if outPath != "" {

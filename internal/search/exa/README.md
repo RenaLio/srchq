@@ -49,4 +49,8 @@ keyless 通道（MCP `web_search_advanced_exa`）：同样支持域名与日期�
 - 不默认请求 `contents.text`（额度消耗高），`content` 字段留空
 - keyless 通道要求 IPv4 直连 `https://mcp.exa.ai/mcp`：从 IPv6 或代理路径访问
   会返回 403，此时需配置 key 走 keyed 通道
+- **字段差异（keyless 通道）**：MCP 上游不回传 `score` 和 `favicon`
+  （实测 result 只有 id/url/title/publishedDate/highlights/image/author），
+  keyless 结果这两个字段为空；keyed REST 通道两者都有。
+  `score` 无法客户端补齐，`favicon` 如需可后续做域名推导兜底
 

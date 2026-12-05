@@ -366,6 +366,40 @@ extract_depth = "advanced"
 	}
 }
 
+func TestSearchAggregateCountIsExact(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","content":"x"}]}`)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"search", "q", "--aggregate", "1", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	var resp search.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v\n%s", err, stdout.String())
+	}
+	if len(resp.Providers) != 1 || resp.Providers[0].Name != "tavily" {
+		t.Fatalf("providers = %+v, want exactly tavily for --aggregate 1", resp.Providers)
+	}
+}
+
+func TestSearchAggregateNamesAreExact(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","content":"x"}]}`)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"search", "q", "--aggregate", "tavily", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	var resp search.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v\n%s", err, stdout.String())
+	}
+	if len(resp.Providers) != 1 || resp.Providers[0].Name != "tavily" {
+		t.Fatalf("providers = %+v, want exactly tavily for named aggregate", resp.Providers)
+	}
+}
+
 func TestSearchOutputSavesToFile(t *testing.T) {
 	fetchMockTavily(t, `{"results":[{"url":"https://a.example","content":"x"}]}`)
 	out := filepath.Join(t.TempDir(), "out.json")

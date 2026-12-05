@@ -203,17 +203,22 @@ func TestOrderAppendsUnrankedProviders(t *testing.T) {
 	}
 }
 
-func TestAggregateAllIncludesUnrankedProviders(t *testing.T) {
+func TestAggregateOrderIsExactSet(t *testing.T) {
 	a := &fakeProvider{name: "a", configured: true, results: []Result{{Title: "a"}}}
 	b := &fakeProvider{name: "b", configured: true, results: []Result{{Title: "b"}}}
 	eng := New(providers(a, b))
 
+	// Explicit aggregate set: exactly the named providers, unranked ones
+	// must not be appended.
 	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "aggregate", "", []string{"a"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(resp.Providers) != 2 || b.calls != 1 {
-		t.Errorf("aggregate must attempt unranked providers too: runs=%d calls=%d", len(resp.Providers), b.calls)
+	if len(resp.Providers) != 1 || resp.Providers[0].Name != "a" {
+		t.Fatalf("runs = %+v, want only a", resp.Providers)
+	}
+	if b.calls != 0 {
+		t.Errorf("unranked provider was attempted in aggregate mode: %d calls", b.calls)
 	}
 }
 

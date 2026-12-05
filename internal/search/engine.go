@@ -32,9 +32,23 @@ func (e *Engine) Search(ctx context.Context, req Request, mode, only string, ord
 			return resp, fmt.Errorf("unknown provider %q", only)
 		}
 		providers = []Provider{p}
+	} else if mode == "aggregate" {
+		// Aggregate treats the given order as an exact set: --aggregate N
+		// means exactly N providers, a name list means exactly those names.
+		if len(order) > 0 {
+			providers = nil
+			for _, name := range order {
+				p := e.find(name)
+				if p == nil {
+					return resp, fmt.Errorf("unknown provider %q", name)
+				}
+				providers = append(providers, p)
+			}
+		}
 	} else if len(order) > 0 {
-		// order ranks the listed providers first; the rest stay reachable
-		// as fallback in registration order instead of being dropped.
+		// Fallback mode ranks the listed providers first; the rest stay
+		// reachable as fallback in registration order instead of being
+		// dropped.
 		ranked := make(map[string]bool, len(order))
 		providers = make([]Provider, 0, len(e.providers)+len(order))
 		for _, name := range order {
