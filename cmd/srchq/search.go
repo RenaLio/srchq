@@ -22,7 +22,7 @@ import (
 func newSearchCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   `search "query"`,
-		Short: "Search the web with Tavily or Exa",
+		Short: "Web search via a provider fallback chain (Tavily → Exa)",
 		Example: `  srchq search "hono routing" -n 5
   srchq search "hono routing" --json
   srchq search "hono routing" -p exa --explain`,

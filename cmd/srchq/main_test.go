@@ -55,23 +55,6 @@ func TestRunEndToEndJSON(t *testing.T) {
 	}
 }
 
-func TestRootQueryForm(t *testing.T) {
-	mockTavily(t)
-
-	var stdout, stderr bytes.Buffer
-	code := execute([]string{"hono", "-n", "3", "--json"}, &stdout, &stderr)
-	if code != 0 {
-		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
-	}
-	var resp types.Response
-	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
-		t.Fatalf("decode output: %v", err)
-	}
-	if resp.Query != "hono" {
-		t.Errorf("query = %q, want hono", resp.Query)
-	}
-}
-
 func TestVersion(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := execute([]string{"--version"}, &stdout, &stderr); code != 0 {

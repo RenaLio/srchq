@@ -60,27 +60,24 @@ func execute(args []string, stdout, stderr io.Writer) int {
 
 func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
-		Use:     "srchq [query]",
-		Short:   "One search entry for Tavily and Exa",
-		Long:    "srchq is a single search entry for Tavily and Exa.\nIt tries configured providers in order and reports which one answered.",
-		Version: version,
-		Args:    cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return cmd.Help()
-			}
-			cfg, err := loadConfig(cmd)
-			if err != nil {
-				return err
-			}
-			return runSearch(cmd, args[0], cfg)
-		},
+		Use:   "srchq",
+		Short: "Agent web toolbox — search, fetch, and more. Any key, or none.",
+		Long: `srchq is a web toolbox for AI agents: one binary, one config, one
+fallback chain for everything that touches the web.
+
+  search  web search via Tavily / Exa, tried as a fallback chain
+  fetch   clean page content by URL (local direct connection as last resort)
+
+More capabilities (library docs, code lookup, and friends) plug into the
+same chain as they land. Every result reports which provider answered and
+at what tier, so you can always tell where the data came from. Works with
+zero configuration — keyless access is built in.`,
+		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	root.SetVersionTemplate("srchq v{{.Version}}\n")
 	root.PersistentFlags().String("config", "", "path to config file (default: platform config dir)")
-	addSearchFlags(root)
 	root.AddCommand(newSearchCmd())
 	root.AddCommand(newFetchCmd())
 	root.AddCommand(newConfigCmd())
