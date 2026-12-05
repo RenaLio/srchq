@@ -10,6 +10,19 @@ import (
 	"srchq/internal/fetch"
 )
 
+// FetchJSONFile writes the JSON payload to path.
+func FetchJSONFile(path string, resp fetch.Response) error {
+	return writeFile(path, func(w io.Writer) error { return FetchJSON(w, resp) })
+}
+
+// FetchTextFile writes the text rendering to path.
+func FetchTextFile(path string, resp fetch.Response, explain bool) error {
+	return writeFile(path, func(w io.Writer) error {
+		FetchText(w, resp, explain)
+		return nil
+	})
+}
+
 func FetchJSON(w io.Writer, resp fetch.Response) error {
 	if err := json.MarshalWrite(w, resp, jsontext.WithIndent("  ")); err != nil {
 		return err

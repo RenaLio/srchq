@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -42,6 +43,7 @@ func addSearchFlags(cmd *cobra.Command) {
 	flags := cmd.Flags()
 	flags.IntP("limit", "n", 0, "results per provider (default: 10 or config)")
 	flags.StringP("provider", "p", "", "use only one provider: tavily | exa")
+	flags.StringP("output", "o", "", `save full output to file (.json → JSON, other → text)`)
 	flags.Bool("json", false, "stable JSON output")
 	flags.Bool("explain", false, "show per-provider attempts")
 }
@@ -65,6 +67,10 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		return err
 	}
 	explain, err := cmd.Flags().GetBool("explain")
+	if err != nil {
+		return err
+	}
+	outPath, err := cmd.Flags().GetString("output")
 	if err != nil {
 		return err
 	}
@@ -92,14 +98,37 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
 	defer cancel()
 
-	resp, err := eng.Search(ctx, types.Request{Query: query, Limit: limit}, mode, providerName, cfg.Defaults.SearchOrder)
+	searchResp, serr := eng.Search(ctx, types.Request{Query: query, Limit: limit}, mode, providerName, cfg.Defaults.SearchOrder)
+
+	payloadJSON := asJSON || strings.EqualFold(filepath.Ext(outPath), ".json")
+
+	if outPath != "" {
+		if werr := writeSearchFile(outPath, searchResp, payloadJSON, explain); werr != nil {
+			return werr
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "Output saved to %s\n", outPath)
+		return serr
+	}
 
 	if asJSON {
-		_ = output.JSON(cmd.OutOrStdout(), resp)
+		_ = output.JSON(cmd.OutOrStdout(), searchResp)
 	} else {
-		output.Text(cmd.OutOrStdout(), resp, explain)
+		output.Text(cmd.OutOrStdout(), searchResp, explain)
 	}
-	return err
+	return serr
+}
+
+func writeSearchFile(path string, resp types.Response, asJSON, explain bool) error {
+	if asJSON {
+		return output.JSONFile(path, resp)
+	}
+	output.TextFile(path, resp, explain)
+	return nil
+}
+
+func outFlag(cmd *cobra.Command) string {
+	v, _ := cmd.Flags().GetString("output")
+	return v
 }
 
 func newTavily(cfg *config.Config) *tavily.Provider {

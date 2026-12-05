@@ -7,11 +7,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"srchq/internal/fetch"
+	"srchq/internal/types"
 )
 
 func fetchMockTavily(t *testing.T, raw string) {
@@ -350,5 +353,60 @@ extract_depth = "advanced"
 	}
 	if resp.Pages[0].Page.Tier != "keyed_advanced" {
 		t.Errorf("tier = %q", resp.Pages[0].Page.Tier)
+	}
+}
+
+func TestSearchOutputSavesToFile(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","content":"x"}]}`)
+	out := filepath.Join(t.TempDir(), "out.json")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"search", "q", "-o", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	if want := "Output saved to " + out + "\n"; stdout.String() != want {
+		t.Errorf("stdout = %q, want %q", stdout.String(), want)
+	}
+
+	var resp types.Response
+	data, _ := os.ReadFile(out)
+	if err := json.Unmarshal(data, &resp); err != nil {
+		t.Fatalf("file is not valid JSON: %v", err)
+	}
+	if len(resp.Providers) == 0 || len(resp.Providers[0].Results) == 0 {
+		t.Fatalf("file response = %+v", resp)
+	}
+}
+
+func TestSearchJSONWithOutputSuppressesStdout(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","content":"x"}]}`)
+	out := filepath.Join(t.TempDir(), "out.json")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"search", "q", "--json", "-o", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d", code)
+	}
+	if want := "Output saved to " + out + "\n"; stdout.String() != want {
+		t.Errorf("stdout = %q, want only the save notice", stdout.String())
+	}
+}
+
+func TestFetchOutputSavesToFile(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
+	out := filepath.Join(t.TempDir(), "out.md")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "-o", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	if want := "Output saved to " + out + "\n"; stdout.String() != want {
+		t.Errorf("stdout = %q, want %q", stdout.String(), want)
+	}
+	data, _ := os.ReadFile(out)
+	if !strings.Contains(string(data), "hello") {
+		t.Errorf("file missing content: %s", string(data))
 	}
 }

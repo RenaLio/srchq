@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -43,6 +44,7 @@ func newFetchCmd() *cobra.Command {
 	flags.Int("max-chars", 0, "truncate each page to N characters (default: no truncation)")
 	flags.Duration("timeout", 0, "overall timeout for the fetch (default: 90s or config)")
 	flags.String("ua", "", `user agent for the local provider: chrome | curl | srchq | <custom>`)
+	flags.StringP("output", "o", "", `save full output to file (.json → JSON, other → text)`)
 	flags.Bool("json", false, "stable JSON output")
 	flags.Bool("explain", false, "show per-URL attempts")
 
@@ -79,6 +81,7 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 	if err != nil {
 		return err
 	}
+	outPath := outFlag(cmd)
 
 	if maxChars < 0 {
 		return fmt.Errorf("--max-chars must be >= 0")
@@ -119,7 +122,13 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 
 	resp, err := eng.Fetch(ctx, urls, maxChars, cfg.Defaults.FetchOrder, providerName, explain)
 
-	if asJSON {
+	payloadJSON := strings.EqualFold(filepath.Ext(outPath), ".json")
+	if outPath != "" {
+		if werr := writeFetchFile(outPath, resp, payloadJSON, explain); werr != nil {
+			return werr
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "Output saved to %s\n", outPath)
+	} else if asJSON {
 		_ = output.FetchJSON(cmd.OutOrStdout(), resp)
 	} else {
 		output.FetchText(cmd.OutOrStdout(), resp, explain)
@@ -168,6 +177,14 @@ func normalizeURLs(args []string) ([]string, error) {
 		return nil, fmt.Errorf("too many urls: %d (max %d)", len(out), maxFetchURLs)
 	}
 	return out, nil
+}
+
+func writeFetchFile(path string, resp fetch.Response, asJSON, explain bool) error {
+	if asJSON {
+		return output.FetchJSONFile(path, resp)
+	}
+	output.FetchTextFile(path, resp, explain)
+	return nil
 }
 
 func newFetchTavily(cfg *config.Config) *fetchtavily.Provider {

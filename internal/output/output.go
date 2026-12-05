@@ -5,10 +5,39 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"srchq/internal/types"
 )
+
+func writeFile(path string, write func(io.Writer) error) error {
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return write(f)
+}
+
+// JSONFile writes the JSON payload to path, creating parent directories.
+func JSONFile(path string, resp types.Response) error {
+	return writeFile(path, func(w io.Writer) error { return JSON(w, resp) })
+}
+
+// TextFile writes the text rendering to path.
+func TextFile(path string, resp types.Response, explain bool) error {
+	return writeFile(path, func(w io.Writer) error {
+		Text(w, resp, explain)
+		return nil
+	})
+}
 
 func JSON(w io.Writer, resp types.Response) error {
 	if err := json.MarshalWrite(w, resp, jsontext.WithIndent("  ")); err != nil {
