@@ -37,6 +37,7 @@ func TestLoadParsesAndFillsDefaults(t *testing.T) {
 [providers.tavily]
 key = "tvly-file"
 search_depth = "advanced"
+extract_depth = "advanced"
 
 [defaults]
 search_limit = 3
@@ -50,6 +51,9 @@ search_limit = 3
 	}
 	if cfg.Providers.Tavily.SearchDepth != "advanced" {
 		t.Errorf("search_depth = %q", cfg.Providers.Tavily.SearchDepth)
+	}
+	if cfg.Providers.Tavily.ExtractDepth != "advanced" {
+		t.Errorf("extract_depth = %q", cfg.Providers.Tavily.ExtractDepth)
 	}
 	if cfg.Defaults.SearchLimit != 3 {
 		t.Errorf("search_limit = %d, want 3", cfg.Defaults.SearchLimit)
@@ -132,5 +136,16 @@ func TestRedactedMasksKeys(t *testing.T) {
 	}
 	if cfg.Providers.Tavily.Key != "tvly-secret-key" {
 		t.Errorf("original config mutated")
+	}
+}
+
+func TestLoadValidatesExtractDepth(t *testing.T) {
+	p := writeTemp(t, `
+[providers.tavily]
+extract_depth = "deep"
+`)
+	_, err := Load(p)
+	if err == nil || !strings.Contains(err.Error(), "extract_depth") {
+		t.Fatalf("err = %v, want extract_depth validation error", err)
 	}
 }

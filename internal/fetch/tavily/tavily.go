@@ -32,27 +32,38 @@ const (
 )
 
 type Provider struct {
-	APIKey  string
-	BaseURL string
-	Client  *http.Client
+	APIKey       string
+	BaseURL      string
+	ExtractDepth string
+	Client       *http.Client
 }
 
 func New(apiKey string) *Provider {
 	return &Provider{
-		APIKey:  apiKey,
-		BaseURL: DefaultBaseURL,
-		Client:  &http.Client{},
+		APIKey:       apiKey,
+		BaseURL:      DefaultBaseURL,
+		ExtractDepth: defaultExtractDepth,
+		Client:       &http.Client{},
 	}
 }
 
 func (p *Provider) Name() string { return "tavily" }
+
+// depth returns the effective extract depth, falling back to the preset
+// when the field is left empty.
+func (p *Provider) depth() string {
+	if strings.TrimSpace(p.ExtractDepth) == "" {
+		return defaultExtractDepth
+	}
+	return p.ExtractDepth
+}
 
 func (p *Provider) tier() string {
 	access := accessModeKeyless
 	if p.APIKey != "" {
 		access = "keyed"
 	}
-	return access + "_" + defaultExtractDepth
+	return access + "_" + p.depth()
 }
 
 // Extract works keyless within a fair-use rate limit, so the provider is
@@ -119,7 +130,7 @@ func (p *Provider) extract(ctx context.Context, urls []string, maxChars int) ([]
 	body, err := json.Marshal(extractRequest{
 		URLs:         urls,
 		Format:       defaultFormat,
-		ExtractDepth: defaultExtractDepth,
+		ExtractDepth: p.depth(),
 	})
 	if err != nil {
 		return nil, err

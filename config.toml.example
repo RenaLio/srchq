@@ -28,6 +28,9 @@
 #     默认：basic
 #     可选：basic | advanced | fast | ultra-fast
 #     （advanced 消耗 2 credits/次；keyless 不计 credits）
+# extract_depth = "basic"
+#     默认：basic（fetch 的 Extract 深度）
+#     可选：basic | advanced（advanced 消耗 2 credits/5 成功 URL）
 
 [providers.exa]
 # key = "exa-xxx"

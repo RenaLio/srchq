@@ -312,3 +312,43 @@ func TestFetchRejectsBadInput(t *testing.T) {
 		t.Errorf("bad timeout: exit = %d, want 2", code)
 	}
 }
+
+func TestFetchExtractDepthFromConfig(t *testing.T) {
+	writeConfig(t, `
+[providers.tavily]
+key = "tvly-file"
+extract_depth = "advanced"
+`)
+	var gotAuth string
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		raw, _ := io.ReadAll(r.Body)
+		json.Unmarshal(raw, &gotBody)
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
+	}))
+	defer srv.Close()
+	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	t.Setenv("TAVILY_API_KEY", "")
+	t.Setenv("EXA_API_KEY", "")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	if gotBody["extract_depth"] != "advanced" {
+		t.Errorf("extract_depth = %v, want advanced (from config)", gotBody["extract_depth"])
+	}
+	if gotAuth != "Bearer tvly-file" {
+		t.Errorf("auth = %q, want config key", gotAuth)
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Pages[0].Page.Tier != "keyed_advanced" {
+		t.Errorf("tier = %q", resp.Pages[0].Page.Tier)
+	}
+}

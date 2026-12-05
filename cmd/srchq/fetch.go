@@ -177,6 +177,7 @@ func newFetchTavily(cfg *config.Config) *fetchtavily.Provider {
 		cfg.Providers.Tavily.BaseURL,
 		p.BaseURL,
 	)
+	p.ExtractDepth = cfg.Providers.Tavily.ExtractDepth
 	return p
 }
 

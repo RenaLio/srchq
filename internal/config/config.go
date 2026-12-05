@@ -48,9 +48,10 @@ type Providers struct {
 }
 
 type TavilyConfig struct {
-	Key         string `toml:"key"`
-	BaseURL     string `toml:"base_url"`
-	SearchDepth string `toml:"search_depth"`
+	Key          string `toml:"key"`
+	BaseURL      string `toml:"base_url"`
+	SearchDepth  string `toml:"search_depth"`
+	ExtractDepth string `toml:"extract_depth"`
 }
 
 type ExaConfig struct {
@@ -78,6 +79,10 @@ type Engine struct {
 
 var validSearchDepths = map[string]bool{
 	"basic": true, "advanced": true, "fast": true, "ultra-fast": true,
+}
+
+var validExtractDepths = map[string]bool{
+	"basic": true, "advanced": true,
 }
 
 // Load reads the TOML file at path. A missing file yields the built-in
@@ -144,6 +149,9 @@ func (c *Config) validate() error {
 	}
 	if d := c.Providers.Tavily.SearchDepth; d != "" && !validSearchDepths[d] {
 		return fmt.Errorf("providers.tavily.search_depth %q (want basic, advanced, fast or ultra-fast)", d)
+	}
+	if d := c.Providers.Tavily.ExtractDepth; d != "" && !validExtractDepths[d] {
+		return fmt.Errorf("providers.tavily.extract_depth %q (want basic or advanced)", d)
 	}
 	return nil
 }

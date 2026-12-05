@@ -62,6 +62,34 @@ func TestFetchSendsExpectedRequestAndMapsPages(t *testing.T) {
 	}
 }
 
+func TestFetchUsesConfiguredExtractDepth(t *testing.T) {
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(raw, &gotBody); err != nil {
+			t.Errorf("decode request body: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
+	}))
+	defer srv.Close()
+
+	p := New("test-key")
+	p.BaseURL = srv.URL
+	p.ExtractDepth = "advanced"
+
+	pages, err := p.Fetch(context.Background(), []string{"https://a.example"}, 0)
+	if err != nil {
+		t.Fatalf("Fetch returned error: %v", err)
+	}
+	if gotBody["extract_depth"] != "advanced" {
+		t.Errorf("extract_depth = %v, want advanced", gotBody["extract_depth"])
+	}
+	if pages[0].Tier != "keyed_advanced" {
+		t.Errorf("tier = %q, want keyed_advanced", pages[0].Tier)
+	}
+}
+
 func TestFetchReportsHTTPError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
