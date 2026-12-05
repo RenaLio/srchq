@@ -208,21 +208,48 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 #
 # All keys are commented out on purpose: uncomment and fill in to upgrade
 # from keyless (free, rate-limited) to keyed access. Leaving them commented
-# keeps the keyless fallback working.
+# keeps the keyless fallback working. Full docs: config.toml.example.
 
 [providers.tavily]
 # key = "tvly-xxx"
+#     申请：https://app.tavily.com（免费 1,000 credits/月）
 # base_url = "https://api.tavily.com"
-# search_depth = "advanced"      # basic | advanced | fast | ultra-fast
+# search_depth = "basic"
+#     可选：basic | advanced | fast | ultra-fast（advanced 消耗 2 credits/次）
+# extract_depth = "basic"
+#     可选：basic | advanced（advanced 消耗 2 credits/5 成功 URL）
+# supports_pdf = false
+#     默认：false（tavily extract 对 PDF 会把二进制垃圾标成成功，实测；
+#     上游修复后无需改代码，在这里开 true 即可）
 
 [providers.exa]
 # key = "exa-xxx"
+#     默认：无（fetch/search 走托管 MCP 匿名调用，免费但有限流）
+#     申请：https://dashboard.exa.ai/api-keys（免费 $10 credits/月）
 # base_url = "https://api.exa.ai"
-# mcp_url = "https://mcp.exa.ai/mcp"
+# mcp_url = "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa"
+#     显式 tools 列表会替换默认工具集，自定义时务必带全
+# supports_pdf = true
+
+[providers.keenable]
+# key = "keen_xxx"
+#     默认：无（search/fetch 走 /public 端点匿名调用，per-IP 共享池
+#     1,000 次/小时）；申请：控制台创建或 device login，免费 key 100k 请求/月
+# base_url = "https://api.keenable.ai"
+# supports_pdf = true
+
+[providers.deepseek]
+# key = "sk-xxx"
+#     默认：无（tools API 仅 keyed，无 key 时该 provider 被跳过，不会进链）
+#     计费：search/fetch 均 5 元/1000 次成功请求，失败不计费
+# base_url = "https://api.deepseek.com"
 
 [providers.local]
-# user_agent = "chrome"          # chrome | curl | srchq | <custom>
-# allow_private = true           # false = block internal URLs (for gateways)
+# user_agent = "chrome"
+#     可选：chrome | curl | srchq | 任意自定义串
+# allow_private = true
+#     默认：true（允许抓取内网地址——本地 CLI 的设计；拦截逻辑尚未实现）
+# supports_pdf = false
 
 [defaults]
 search_limit = 10

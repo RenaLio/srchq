@@ -1,14 +1,16 @@
 ---
 name: srchq
 description: |
-  Use this skill whenever a task needs the web: searching for information, checking current facts or news, scoping a search to a site or date range, or reading the full content of known URLs. Runs on the srchq CLI (Tavily/Exa, keyless by default — no setup needed).
+  Use this skill whenever a task needs the web: searching for information, checking current facts or news, scoping a search to a site or date range, or reading the full content of known URLs. Runs on the srchq CLI — four remote providers (Tavily, Exa, Keenable, DeepSeek) behind one fallback chain; search and fetch work keyless out of the box.
 allowed-tools: Bash(srchq *)
 ---
 
 # srchq — agent web toolbox
 
 One binary, two research surfaces, zero setup. `search` finds pages; `fetch` reads
-pages you already know. Output is JSON-first: pass `--json` whenever you parse.
+pages you already know. Four remote providers (Tavily, Exa, Keenable, DeepSeek)
+sit behind one fallback chain, and a local readability fetcher is the last
+resort. Output is JSON-first: pass `--json` whenever you parse.
 
 ## Command routing
 
@@ -32,6 +34,8 @@ srchq search "query" -p tavily                           # pin one provider
 
 - `-n/--count` per provider, 1–20 (default 10). `--aggregate all|N|name,name` runs
   providers in parallel and returns per-provider sections (never merged).
+- `-p` pins one provider: `tavily | exa | keenable | deepseek` (fetch also has
+  `local`).
 - Filters are best-effort: a provider that cannot apply one still answers, and its
   run is tagged `"unsupported": ["lang", ...]`. Never re-run without the filter —
   check the tag instead.
@@ -63,6 +67,7 @@ srchq fetch https://example.com --max-chars 4000 -o .srchq/page.json
 ```
 
 - Up to 10 URLs per call; each input URL yields exactly one `Page`.
+- `-p` pins one provider: `tavily | exa | keenable | deepseek | local`.
 - Extract only the results worth reading — snippets answer most facts.
 - `ok: false` pages carry `error` (upstream 403/404, empty content, …). Retry a
   failed URL once at most; a URL that fails everywhere is dead, not slow.
@@ -96,7 +101,10 @@ payload is still printed; check each Page's `ok`/`error` before retrying.
 
 ## Configuration
 
-Zero-config works: tavily and exa are keyless (free, rate-limited). Keys upgrade
-quota — `TAVILY_API_KEY` / `EXA_API_KEY` env vars beat the config file
-(`~/.config/srchq/config.toml`). `srchq status` shows the effective modes and
-where keys come from without ever printing them.
+Zero-config works: tavily, exa and keenable answer keyless (free, rate-limited;
+keenable shares a per-IP hourly pool). Keys upgrade quota — `TAVILY_API_KEY` /
+`EXA_API_KEY` / `KEENABLE_API_KEY` / `DEEPSEEK_API_KEY` env vars beat the config
+file (`~/.config/srchq/config.toml`). deepseek is keyed-only: without a key it is
+skipped in the chain. Endpoint URLs live only in the config file (`base_url` /
+`mcp_url`) — there are no env overrides for them. `srchq status` shows the
+effective modes and where keys come from without ever printing them.
