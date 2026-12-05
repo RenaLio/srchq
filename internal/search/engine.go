@@ -55,6 +55,32 @@ func (e *Engine) Search(ctx context.Context, req Request, mode, only string, ord
 		return resp, ErrAllFailed
 	}
 
+	if mode == "aggregate" {
+		attempted, okCount := 0, 0
+		for _, p := range providers {
+			if !p.Configured() {
+				resp.Providers = append(resp.Providers, ProviderRun{
+					Name:  p.Name(),
+					Error: "not configured",
+				})
+				continue
+			}
+			attempted++
+			run := e.attempt(ctx, p, req)
+			resp.Providers = append(resp.Providers, run)
+			if run.OK {
+				okCount++
+			}
+		}
+		if attempted == 0 {
+			return resp, ErrNotConfigured
+		}
+		if okCount == 0 {
+			return resp, ErrAllFailed
+		}
+		return resp, nil
+	}
+
 	attempted := 0
 	for i, p := range providers {
 		if !p.Configured() {
@@ -98,7 +124,7 @@ func (e *Engine) find(name string) Provider {
 }
 
 func (e *Engine) attempt(ctx context.Context, p Provider, req Request) ProviderRun {
-	run := ProviderRun{Name: p.Name()}
+	run := ProviderRun{Name: p.Name(), Unsupported: unsupportedFilters(req, p)}
 	if !p.Configured() {
 		run.Error = "not configured"
 		return run
@@ -109,7 +135,7 @@ func (e *Engine) attempt(ctx context.Context, p Provider, req Request) ProviderR
 	defer cancel()
 
 	start := time.Now()
-	results, err := p.Search(attemptCtx, req)
+	out, err := p.Search(attemptCtx, req)
 	run.LatencyMS = time.Since(start).Milliseconds()
 
 	if err != nil {
@@ -117,6 +143,21 @@ func (e *Engine) attempt(ctx context.Context, p Provider, req Request) ProviderR
 		return run
 	}
 	run.OK = true
-	run.Results = results
+	run.Tier = out.Tier
+	run.Results = out.Results
+	run.RawResults = out.Raw
 	return run
+}
+
+// unsupportedFilters returns the requested filter names that this provider
+// does not support, in canonical order.
+func unsupportedFilters(req Request, p Provider) []string {
+	supported := p.FilterSupport()
+	var out []string
+	for _, name := range RequestedFilterNames(req) {
+		if !supported[name] {
+			out = append(out, name)
+		}
+	}
+	return out
 }

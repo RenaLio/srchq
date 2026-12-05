@@ -65,12 +65,26 @@ func TestVersion(t *testing.T) {
 	}
 }
 
-func TestRunNoKeys(t *testing.T) {
+func TestRunNoKeysStillAttemptsKeylessTavily(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
+	t.Setenv("SRCHQ_TAVILY_URL", "http://127.0.0.1:1") // deterministically unreachable
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"search", "q", "--json"}, &stdout, &stderr)
+	if code != 3 {
+		t.Fatalf("exit = %d, want 3; stderr = %s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "all providers failed") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+}
+
+func TestRunExaWithoutKeyNotConfigured(t *testing.T) {
+	t.Setenv("EXA_API_KEY", "")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"search", "q", "-p", "exa", "--json"}, &stdout, &stderr)
 	if code != 5 {
 		t.Fatalf("exit = %d, want 5; stderr = %s", code, stderr.String())
 	}

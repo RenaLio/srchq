@@ -31,10 +31,11 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	p := New("test-key")
 	p.BaseURL = srv.URL
 
-	results, err := p.Search(context.Background(), search.Request{Query: "hono", Limit: 5})
+	out, err := p.Search(context.Background(), search.Request{Query: "hono", Limit: 5})
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
+	results := out.Results
 	if gotPath != "/search" {
 		t.Errorf("path = %q, want /search", gotPath)
 	}

@@ -32,10 +32,11 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	p := New("test-key")
 	p.BaseURL = srv.URL
 
-	results, err := p.Search(context.Background(), search.Request{Query: "hono routing", Limit: 5})
+	out, err := p.Search(context.Background(), search.Request{Query: "hono routing", Limit: 5})
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
+	results := out.Results
 	if gotPath != "/search" {
 		t.Errorf("path = %q, want /search", gotPath)
 	}
@@ -82,13 +83,12 @@ func TestSearchReportsHTTPError(t *testing.T) {
 	}
 }
 
-func TestSearchRequiresKey(t *testing.T) {
+func TestFilterSupportAllTrue(t *testing.T) {
 	p := New("")
-	if p.Configured() {
-		t.Fatal("provider with empty key must not be configured")
-	}
-	_, err := p.Search(context.Background(), search.Request{Query: "q", Limit: 1})
-	if err == nil || !strings.Contains(err.Error(), "TAVILY_API_KEY") {
-		t.Fatalf("err = %v, want missing key error", err)
+	support := p.FilterSupport()
+	for _, name := range []string{"lang", "after", "before", "site", "exclude-site"} {
+		if !support[name] {
+			t.Errorf("filter %q should be supported natively", name)
+		}
 	}
 }

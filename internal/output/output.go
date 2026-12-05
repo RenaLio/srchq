@@ -48,6 +48,11 @@ func JSON(w io.Writer, resp search.Response) error {
 }
 
 func Text(w io.Writer, resp search.Response, explain bool) {
+	if resp.Mode == "aggregate" {
+		textAggregate(w, resp, explain)
+		return
+	}
+
 	var chosen *search.ProviderRun
 	for i := range resp.Providers {
 		if resp.Providers[i].OK {
@@ -78,6 +83,58 @@ func Text(w io.Writer, resp search.Response, explain bool) {
 		}
 	}
 
+	if explain {
+		fmt.Fprintln(w, "[explain]")
+		for _, run := range resp.Providers {
+			switch {
+			case !run.Attempted:
+				status := "not attempted"
+				if run.Error == "not configured" {
+					status = "not configured"
+				}
+				fmt.Fprintf(w, "  %-8s %s\n", run.Name, status)
+			case run.OK:
+				fmt.Fprintf(w, "  %-8s ok        %dms  %d results\n", run.Name, run.LatencyMS, len(run.Results))
+			default:
+				fmt.Fprintf(w, "  %-8s failed    %dms  %s\n", run.Name, run.LatencyMS, oneLine(run.Error, 120))
+			}
+		}
+	}
+}
+
+func textAggregate(w io.Writer, resp search.Response, explain bool) {
+	fmt.Fprintf(w, "aggregate · %d providers\n\n", len(resp.Providers))
+	answered := false
+	for _, run := range resp.Providers {
+		if !run.OK {
+			continue
+		}
+		answered = true
+		fmt.Fprintf(w, "── %s · %dms · %d results", run.Name, run.LatencyMS, len(run.Results))
+		if len(run.Unsupported) > 0 {
+			fmt.Fprintf(w, " · unsupported: %s", strings.Join(run.Unsupported, ", "))
+		}
+		fmt.Fprintln(w)
+		for i, r := range run.Results {
+			title := strings.TrimSpace(r.Title)
+			if title == "" {
+				title = r.URL
+			}
+			if r.Date != "" {
+				fmt.Fprintf(w, "%d. %s · %s\n", i+1, title, r.Date)
+			} else {
+				fmt.Fprintf(w, "%d. %s\n", i+1, title)
+			}
+			fmt.Fprintf(w, "   %s\n", r.URL)
+			if snippet := oneLine(r.Snippet, 240); snippet != "" {
+				fmt.Fprintf(w, "   %s\n", snippet)
+			}
+			fmt.Fprintln(w)
+		}
+	}
+	if !answered {
+		fmt.Fprintln(w, "no provider answered")
+	}
 	if explain {
 		fmt.Fprintln(w, "[explain]")
 		for _, run := range resp.Providers {

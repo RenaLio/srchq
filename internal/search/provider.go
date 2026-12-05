@@ -10,7 +10,30 @@ import (
 type Provider interface {
 	Name() string
 	Configured() bool
-	Search(context.Context, Request) ([]Result, error)
+	FilterSupport() map[string]bool
+	Search(context.Context, Request) (SearchOutput, error)
+}
+
+// RequestedFilterNames lists the filter fields the CLI can request, in
+// canonical order. Used to compute per-provider unsupported lists.
+func RequestedFilterNames(req Request) []string {
+	var names []string
+	if req.Lang != "" {
+		names = append(names, "lang")
+	}
+	if req.After != "" {
+		names = append(names, "after")
+	}
+	if req.Before != "" {
+		names = append(names, "before")
+	}
+	if len(req.Sites) > 0 {
+		names = append(names, "site")
+	}
+	if len(req.ExcludeSites) > 0 {
+		names = append(names, "exclude-site")
+	}
+	return names
 }
 
 func NormalizeDate(s string) string {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,12 +20,11 @@ import (
 
 func newSearchCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:        `search "query"`,
-		Short:      "Web search via a provider fallback chain (Tavily → Exa)",
-		SuggestFor: []string{"query"},
-		Example: `  srchq search "hono routing" -n 5
-  srchq search "hono routing" --json
-  srchq search "hono routing" -p exa --explain`,
+		Use:   `search "query"`,
+		Short: "Web search via a provider fallback chain (Tavily → Exa)",
+		Example: `  srchq search "hono routing" --count 5
+  srchq search "hono routing" --aggregate 2 --json
+  srchq search "hono routing" --lang zh --after 2026-01-01 --json`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := loadConfig(cmd)
@@ -40,8 +40,15 @@ func newSearchCmd() *cobra.Command {
 
 func addSearchFlags(cmd *cobra.Command) {
 	flags := cmd.Flags()
-	flags.IntP("limit", "n", 0, "results per provider (default: 10 or config)")
+	flags.IntP("count", "n", 0, "results per provider (default: 10 or config)")
 	flags.StringP("provider", "p", "", "use only one provider: tavily | exa")
+	flags.String("lang", "", `filter results by language (e.g. "zh")`)
+	flags.String("after", "", "only results published after YYYY-MM-DD")
+	flags.String("before", "", "only results published before YYYY-MM-DD")
+	flags.String("site", "", "comma-separated domains to include")
+	flags.String("exclude-site", "", "comma-separated domains to exclude")
+	flags.String("aggregate", "", `multi-provider parallel search: all | N (first N per order) | name[,name...]`)
+	flags.Bool("raw", false, "include provider-native raw results")
 	flags.StringP("output", "o", "", `save full output to file (.json → JSON, other → text)`)
 	flags.Bool("json", false, "stable JSON output")
 	flags.Bool("explain", false, "show per-provider attempts")
@@ -53,42 +60,118 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		return fmt.Errorf("query must not be empty")
 	}
 
-	limit, err := cmd.Flags().GetInt("limit")
-	if err != nil {
-		return err
-	}
-	providerName, err := cmd.Flags().GetString("provider")
-	if err != nil {
-		return err
-	}
-	asJSON, err := cmd.Flags().GetBool("json")
-	if err != nil {
-		return err
-	}
-	explain, err := cmd.Flags().GetBool("explain")
-	if err != nil {
-		return err
-	}
-	outPath, err := cmd.Flags().GetString("output")
-	if err != nil {
-		return err
-	}
+	count, _ := cmd.Flags().GetInt("count")
+	providerName, _ := cmd.Flags().GetString("provider")
+	lang := getFlag(cmd, "lang")
+	after := getFlag(cmd, "after")
+	before := getFlag(cmd, "before")
+	rawFlag, _ := cmd.Flags().GetBool("raw")
+	aggSpec, _ := cmd.Flags().GetString("aggregate")
+	asJSON, _ := cmd.Flags().GetBool("json")
+	explain, _ := cmd.Flags().GetBool("explain")
+	outPath, _ := cmd.Flags().GetString("output")
 
-	if limit == 0 {
-		limit = cfg.Defaults.SearchLimit
+	if count == 0 {
+		count = cfg.Defaults.SearchLimit
 	}
-	if limit < 1 || limit > 20 {
-		return fmt.Errorf("--limit must be between 1 and 20")
+	if count < 1 || count > 20 {
+		return fmt.Errorf("--count must be between 1 and 20")
 	}
 	if providerName != "" && providerName != "tavily" && providerName != "exa" {
 		return fmt.Errorf("unknown provider %q (want tavily or exa)", providerName)
 	}
+	if providerName != "" && aggSpec != "" {
+		return fmt.Errorf("-p and --aggregate are mutually exclusive")
+	}
+	if err := validateDate(after, "--after"); err != nil {
+		return err
+	}
+	if err := validateDate(before, "--before"); err != nil {
+		return err
+	}
 
-	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg)})
+	sites, err := splitList(getFlag(cmd, "site"))
+	if err != nil {
+		return err
+	}
+	excludes, err := splitList(getFlag(cmd, "exclude-site"))
+	if err != nil {
+		return err
+	}
+
 	mode := "order"
+	var aggOrder []string
 	if providerName != "" {
 		mode = "single"
 	}
+	if aggSpec != "" {
+		mode = "aggregate"
+		if aggSpec == "all" {
+			aggOrder = nil
+		} else if n, perr := strconv.Atoi(aggSpec); perr == nil {
+			if n < 1 {
+				return fmt.Errorf("--aggregate count must be >= 1")
+			}
+			ord := cfg.Defaults.SearchOrder
+			if n > len(ord) {
+				n = len(ord)
+			}
+			aggOrder = ord[:n]
+		} else {
+			for _, name := range strings.Split(aggSpec, ",") {
+				name = strings.TrimSpace(name)
+				if name == "" {
+					continue
+				}
+				if name != "tavily" && name != "exa" {
+					return fmt.Errorf("unknown provider %q in --aggregate", name)
+				}
+				aggOrder = append(aggOrder, name)
+			}
+			if len(aggOrder) == 0 {
+				return fmt.Errorf("--aggregate: no providers specified")
+			}
+		}
+	}
+
+	req := search.Request{
+		Query:        query,
+		Limit:        count,
+		Lang:         lang,
+		After:        after,
+		Before:       before,
+		Sites:        sites,
+		ExcludeSites: excludes,
+		Raw:          rawFlag,
+	}
+
+	var filters *search.Filters
+	if lang != "" || after != "" || before != "" || len(sites) > 0 || len(excludes) > 0 {
+		requested := map[string]string{}
+		resolved := map[string]string{}
+		if lang != "" {
+			requested["lang"] = lang
+		}
+		if after != "" {
+			requested["after"] = after
+			resolved["after"] = after
+		}
+		if before != "" {
+			requested["before"] = before
+			resolved["before"] = before
+		}
+		if len(sites) > 0 {
+			requested["site"] = strings.Join(sites, ",")
+			resolved["site"] = strings.Join(sites, ",")
+		}
+		if len(excludes) > 0 {
+			requested["exclude-site"] = strings.Join(excludes, ",")
+			resolved["exclude-site"] = strings.Join(excludes, ",")
+		}
+		filters = &search.Filters{Requested: requested, Resolved: resolved}
+	}
+
+	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg)})
 
 	searchTimeout, perr := time.ParseDuration(cfg.Engine.SearchTimeout)
 	if perr != nil {
@@ -97,11 +180,11 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
 	defer cancel()
 
-	searchResp, serr := eng.Search(ctx, search.Request{Query: query, Limit: limit}, mode, providerName, cfg.Defaults.SearchOrder)
-
-	payloadJSON := asJSON || strings.EqualFold(filepath.Ext(outPath), ".json")
+	searchResp, serr := eng.Search(ctx, req, mode, providerName, cfg.Defaults.SearchOrder)
+	searchResp.Filters = filters
 
 	if outPath != "" {
+		payloadJSON := asJSON || strings.EqualFold(filepath.Ext(outPath), ".json")
 		if werr := writeSearchFile(outPath, searchResp, payloadJSON, explain); werr != nil {
 			return werr
 		}
@@ -115,6 +198,33 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		output.Text(cmd.OutOrStdout(), searchResp, explain)
 	}
 	return serr
+}
+
+func getFlag(cmd *cobra.Command, name string) string {
+	v, _ := cmd.Flags().GetString(name)
+	return v
+}
+
+func validateDate(value, flag string) error {
+	if value == "" {
+		return nil
+	}
+	if _, err := time.Parse("2006-01-02", value); err != nil {
+		return fmt.Errorf("%s must be YYYY-MM-DD", flag)
+	}
+	return nil
+}
+
+func splitList(s string) ([]string, error) {
+	var out []string
+	for _, v := range strings.Split(s, ",") {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			continue
+		}
+		out = append(out, v)
+	}
+	return out, nil
 }
 
 func writeSearchFile(path string, resp search.Response, asJSON, explain bool) error {
