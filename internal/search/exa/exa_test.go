@@ -98,6 +98,53 @@ func TestSearchDateWindowCoversWholeDays(t *testing.T) {
 	}
 }
 
+func TestSearchKeylessMCP(t *testing.T) {
+	var gotBody map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(raw, &gotBody); err != nil {
+			t.Errorf("decode request body: %v", err)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		payload := `{"result":{"content":[{"type":"text","text":"Title: Hono\nURL: https://hono.dev\nPublished: N/A\nAuthor: N/A\nHighlights:\n1. routing middleware\n\n2. fast web framework\n\n---\n\nTitle: NoURL\nPublished: N/A\nAuthor: N/A\n"}]}}`
+		io.WriteString(w, "event: message\ndata: "+payload+"\n\n")
+	}))
+	defer srv.Close()
+
+	p := New("") // keyless
+	p.MCPURL = srv.URL
+
+	out, err := p.Search(context.Background(), search.Request{Query: "hono", Limit: 5})
+	if err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	params, ok := gotBody["params"].(map[string]any)
+	if !ok || params["name"] != "web_search_exa" {
+		t.Errorf("params = %v, want tool web_search_exa", gotBody["params"])
+	}
+	args, ok := params["arguments"].(map[string]any)
+	if !ok || args["query"] != "hono" || args["numResults"] != float64(5) {
+		t.Errorf("arguments = %v", args)
+	}
+	if out.Tier != "keyless" {
+		t.Errorf("tier = %q, want keyless", out.Tier)
+	}
+	if len(out.Results) != 1 {
+		t.Fatalf("results = %d, want 1 (the URL-less block must be dropped)", len(out.Results))
+	}
+	got := out.Results[0]
+	if got.Title != "Hono" || got.URL != "https://hono.dev" {
+		t.Errorf("unexpected result: %+v", got)
+	}
+	if got.Snippet != "routing middleware fast web framework" {
+		t.Errorf("snippet = %q", got.Snippet)
+	}
+	if got.Date != "" {
+		t.Errorf("date = %q, want empty (N/A)", got.Date)
+	}
+}
+
 func TestSearchReportsHTTPError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)

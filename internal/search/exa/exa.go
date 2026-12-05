@@ -5,21 +5,29 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"time"
 
+	"srchq/internal/mcp"
 	"srchq/internal/search"
 )
 
-const DefaultBaseURL = "https://api.exa.ai"
+const (
+	DefaultBaseURL = "https://api.exa.ai"
+	DefaultMCPURL  = "https://mcp.exa.ai/mcp"
+
+	mcpToolSearch = "web_search_exa"
+	tierKeyed     = "keyed"
+	tierKeyless   = "keyless"
+)
 
 type Provider struct {
 	APIKey  string
-	BaseURL string
+	BaseURL string // REST /search, used with a key
+	MCPURL  string // hosted MCP server, used keyless
 	Client  *http.Client
 }
 
@@ -27,12 +35,16 @@ func New(apiKey string) *Provider {
 	return &Provider{
 		APIKey:  apiKey,
 		BaseURL: DefaultBaseURL,
+		MCPURL:  DefaultMCPURL,
 		Client:  &http.Client{Timeout: 15 * time.Second},
 	}
 }
 
-func (p *Provider) Name() string     { return "exa" }
-func (p *Provider) Configured() bool { return strings.TrimSpace(p.APIKey) != "" }
+func (p *Provider) Name() string { return "exa" }
+
+// REST requires an API key, but the hosted MCP server works keyless with
+// rate limits, so the provider is always usable.
+func (p *Provider) Configured() bool { return true }
 
 // The spec requires ISO 8601 date-time for published-date filters; the CLI
 // works with date-only strings, so widen the end of the window to cover the
@@ -51,11 +63,16 @@ func dayEnd(s string) string {
 	return s
 }
 
-// Exa has no language capability; dates and domains are native parameters.
+// REST supports date and domain filters natively; the keyless MCP search
+// tool accepts only a query, so filters are unsupported on that channel.
 func (p *Provider) FilterSupport() map[string]bool {
+	keyed := strings.TrimSpace(p.APIKey) != ""
 	return map[string]bool{
-		"lang": false, "after": true, "before": true,
-		"site": true, "exclude-site": true,
+		"lang":         false,
+		"after":        keyed,
+		"before":       keyed,
+		"site":         keyed,
+		"exclude-site": keyed,
 	}
 }
 
@@ -93,10 +110,13 @@ type searchResponse struct {
 }
 
 func (p *Provider) Search(ctx context.Context, req search.Request) (search.SearchOutput, error) {
-	if !p.Configured() {
-		return search.SearchOutput{}, errors.New("EXA_API_KEY is not set")
+	if strings.TrimSpace(p.APIKey) != "" {
+		return p.searchREST(ctx, req)
 	}
+	return p.searchMCP(ctx, req)
+}
 
+func (p *Provider) searchREST(ctx context.Context, req search.Request) (search.SearchOutput, error) {
 	sr := searchRequest{
 		Query:      req.Query,
 		NumResults: req.Limit,
@@ -173,5 +193,76 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 	if !req.Raw {
 		rawOut = nil
 	}
-	return search.SearchOutput{Results: out, Raw: rawOut, Tier: "keyed"}, nil
+	return search.SearchOutput{Results: out, Raw: rawOut, Tier: tierKeyed}, nil
+}
+
+// searchMCP runs the keyless channel: the hosted MCP server's
+// web_search_exa tool, which takes only a query — filters are dropped.
+func (p *Provider) searchMCP(ctx context.Context, req search.Request) (search.SearchOutput, error) {
+	text, err := mcp.CallTool(ctx, p.Client, strings.TrimRight(p.MCPURL, "/"), mcpToolSearch, map[string]any{
+		"query":      req.Query,
+		"objective":  req.Query,
+		"numResults": req.Limit,
+	})
+	if err != nil {
+		return search.SearchOutput{}, err
+	}
+
+	results := parseSearchBlocks(text, tierKeyless)
+	if len(results) == 0 {
+		msg := search.Truncate(strings.TrimSpace(text), 200)
+		return search.SearchOutput{}, fmt.Errorf("exa mcp: no results parsed: %s", msg)
+	}
+	return search.SearchOutput{Results: results, Tier: tierKeyless}, nil
+}
+
+// parseSearchBlocks parses the text output of the web_search_exa tool.
+// Each result starts with "Title:"/"URL:"/"Published:"/"Author:" lines
+// followed by a "Highlights:" section; results are separated by "---" lines.
+func parseSearchBlocks(text, tier string) []search.Result {
+	var out []search.Result
+	for _, block := range strings.Split(text, "\n---\n") {
+		var r search.Result
+		var highlights strings.Builder
+		inHighlights := false
+		for line := range strings.SplitSeq(block, "\n") {
+			t := strings.TrimSpace(line)
+			switch {
+			case strings.HasPrefix(t, "Title: "):
+				r.Title = strings.TrimSpace(strings.TrimPrefix(t, "Title: "))
+			case strings.HasPrefix(t, "URL: "):
+				r.URL = strings.TrimSpace(strings.TrimPrefix(t, "URL: "))
+			case strings.HasPrefix(t, "Published: "):
+				d := strings.TrimSpace(strings.TrimPrefix(t, "Published: "))
+				if d != "" && d != "N/A" {
+					r.Date = search.NormalizeDate(d)
+				}
+			case t == "Highlights:":
+				inHighlights = true
+			case strings.HasPrefix(t, "Author: "):
+				// metadata only
+			case inHighlights && t != "":
+				highlights.WriteString(stripListNumber(t))
+				highlights.WriteString(" ")
+			}
+		}
+		if r.URL == "" {
+			continue
+		}
+		r.Snippet = search.Truncate(strings.TrimSpace(highlights.String()), search.SnippetMaxChars)
+		out = append(out, r)
+	}
+	return out
+}
+
+// stripListNumber removes a leading "N. " from a numbered highlight line.
+func stripListNumber(s string) string {
+	i := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	if i > 0 && i+1 < len(s) && s[i] == '.' && s[i+1] == ' ' {
+		return s[i+2:]
+	}
+	return s
 }

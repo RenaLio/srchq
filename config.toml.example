@@ -34,12 +34,12 @@
 
 [providers.exa]
 # key = "exa-xxx"
-#     默认：无（fetch 走托管 MCP 匿名调用，免费但有限流）
+#     默认：无（fetch/search 走托管 MCP 匿名调用，免费但有限流）
 #     申请：https://dashboard.exa.ai/api-keys（免费 $10 credits/月）
 # base_url = "https://api.exa.ai"
 #     默认：https://api.exa.ai（keyed REST 路径的端点）
 # mcp_url = "https://mcp.exa.ai/mcp"
-#     默认：https://mcp.exa.ai/mcp（keyless MCP 路径的端点）
+#     默认：https://mcp.exa.ai/mcp（keyless MCP 路径的端点，fetch/search 共用）
 
 [providers.local]
 # user_agent = "chrome"

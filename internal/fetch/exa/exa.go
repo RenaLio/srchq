@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 
 	"srchq/internal/fetch"
+	"srchq/internal/mcp"
 )
 
 const (
@@ -20,8 +20,6 @@ const (
 	mcpToolFetch = "web_fetch_exa"
 	tierKeyed    = "keyed"
 	tierKeyless  = "keyless"
-
-	maxMCPBodyBytes = 1 << 20
 )
 
 type Provider struct {
@@ -126,111 +124,21 @@ func (p *Provider) fetchREST(ctx context.Context, urls []string, maxChars int) (
 	return out, nil
 }
 
-type mcpToolResponse struct {
-	Result struct {
-		Content []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"content"`
-		IsError bool `json:"isError"`
-	} `json:"result"`
-	Error *struct {
-		Code    int    `json:"code"`
-		Message string `json:"message"`
-	} `json:"error"`
-}
-
 func (p *Provider) fetchMCP(ctx context.Context, urls []string, maxChars int) ([]fetch.Page, error) {
 	maxCharacters := maxChars
 	if maxCharacters <= 0 {
 		maxCharacters = 100000
 	}
 
-	body, err := json.Marshal(map[string]any{
-		"jsonrpc": "2.0",
-		"id":      1,
-		"method":  "tools/call",
-		"params": map[string]any{
-			"name": mcpToolFetch,
-			"arguments": map[string]any{
-				"urls":          urls,
-				"maxCharacters": maxCharacters,
-			},
-		},
+	text, err := mcp.CallTool(ctx, p.Client, strings.TrimRight(p.MCPURL, "/"), mcpToolFetch, map[string]any{
+		"urls":          urls,
+		"maxCharacters": maxCharacters,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	endpoint := strings.TrimRight(p.MCPURL, "/")
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Accept", "application/json, text/event-stream")
-
-	resp, err := p.Client.Do(httpReq)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, fmt.Errorf("exa mcp: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(detail)))
-	}
-
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxMCPBodyBytes))
-	if err != nil {
-		return nil, err
-	}
-
-	payload, err := ssePayload(raw)
-	if err != nil {
-		return nil, fmt.Errorf("exa mcp: %w", err)
-	}
-
-	var parsed mcpToolResponse
-	if err := json.Unmarshal([]byte(payload), &parsed); err != nil {
-		return nil, fmt.Errorf("exa mcp: decode response: %w", err)
-	}
-	if parsed.Error != nil {
-		return nil, fmt.Errorf("exa mcp: %s", parsed.Error.Message)
-	}
-
-	var text strings.Builder
-	for _, c := range parsed.Result.Content {
-		if c.Text != "" {
-			text.WriteString(c.Text)
-			text.WriteString("\n")
-		}
-	}
-
-	return parseFetchBlocks(text.String(), urls, tierKeyless, maxChars), nil
-}
-
-// ssePayload returns the JSON payload for an MCP response. The body may be
-// plain JSON or an SSE stream of "data:" frames; the last non-empty frame
-// carries the full result.
-func ssePayload(raw []byte) (string, error) {
-	s := strings.TrimSpace(string(raw))
-	if strings.HasPrefix(s, "{") {
-		return s, nil
-	}
-	var payload string
-	for line := range strings.SplitSeq(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "data:") {
-			if v := strings.TrimSpace(strings.TrimPrefix(line, "data:")); v != "" {
-				payload = v
-			}
-		}
-	}
-	if payload == "" {
-		return "", errors.New("no data payload")
-	}
-	return payload, nil
+	return parseFetchBlocks(text, urls, tierKeyless, maxChars), nil
 }
 
 // parseFetchBlocks parses the text output of the web_fetch_exa tool. Each

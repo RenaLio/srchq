@@ -320,5 +320,10 @@ func newExa(cfg *config.Config) *searchexa.Provider {
 		cfg.Providers.Exa.BaseURL,
 		p.BaseURL,
 	)
+	p.MCPURL = firstNonEmpty(
+		os.Getenv("SRCHQ_EXA_MCP_URL"),
+		cfg.Providers.Exa.MCPURL,
+		p.MCPURL,
+	)
 	return p
 }

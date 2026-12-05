@@ -42,12 +42,12 @@ func TestRunEndToEndJSON(t *testing.T) {
 		t.Errorf("unexpected response header: %+v", resp)
 	}
 	if len(resp.Providers) != 2 {
-		t.Fatalf("providers = %d, want 2 (tavily + exa not configured)", len(resp.Providers))
+		t.Fatalf("providers = %d, want 2 (tavily answered, exa not attempted)", len(resp.Providers))
 	}
 	if resp.Providers[0].Name != "tavily" || !resp.Providers[0].OK {
 		t.Fatalf("unexpected first provider: %+v", resp.Providers[0])
 	}
-	if resp.Providers[1].Name != "exa" || resp.Providers[1].Attempted || resp.Providers[1].Error != "not configured" {
+	if resp.Providers[1].Name != "exa" || resp.Providers[1].Attempted || resp.Providers[1].Error != "not attempted" {
 		t.Fatalf("unexpected second provider: %+v", resp.Providers[1])
 	}
 	if got := resp.Providers[0].Results[0]; got.Title != "Hono" || got.Date != "2026-11-30T00:00:00Z" {
@@ -69,6 +69,7 @@ func TestRunNoKeysStillAttemptsKeylessTavily(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
 	t.Setenv("SRCHQ_TAVILY_URL", "http://127.0.0.1:1") // deterministically unreachable
+	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"search", "q", "--json"}, &stdout, &stderr)
@@ -80,15 +81,16 @@ func TestRunNoKeysStillAttemptsKeylessTavily(t *testing.T) {
 	}
 }
 
-func TestRunExaWithoutKeyNotConfigured(t *testing.T) {
+func TestRunExaKeylessAttemptedWithoutKey(t *testing.T) {
 	t.Setenv("EXA_API_KEY", "")
+	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1") // deterministically unreachable
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"search", "q", "-p", "exa", "--json"}, &stdout, &stderr)
-	if code != 5 {
-		t.Fatalf("exit = %d, want 5; stderr = %s", code, stderr.String())
+	if code != 3 {
+		t.Fatalf("exit = %d, want 3; stderr = %s", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "provider not configured") {
+	if !strings.Contains(stderr.String(), "all providers failed") {
 		t.Errorf("stderr = %q", stderr.String())
 	}
 }
