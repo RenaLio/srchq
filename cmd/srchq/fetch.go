@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -14,12 +13,8 @@ import (
 
 	"srchq/internal/config"
 	"srchq/internal/fetch"
-	fetchdeepseek "srchq/internal/fetch/deepseek"
-	fetchexa "srchq/internal/fetch/exa"
-	fetchkeenable "srchq/internal/fetch/keenable"
-	"srchq/internal/fetch/local"
-	fetchtavily "srchq/internal/fetch/tavily"
 	"srchq/internal/output"
+	"srchq/internal/provider/local"
 )
 
 const maxFetchURLs = 10
@@ -118,10 +113,10 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		loc.PDFSupport = *cfg.Providers.Local.SupportsPDF
 	}
 	eng := fetch.New([]fetch.Provider{
-		newFetchTavily(cfg),
-		newFetchExa(cfg),
-		newFetchKeenable(cfg),
-		newFetchDeepSeek(cfg),
+		newTavily(cfg),
+		newExa(cfg),
+		newKeenable(cfg),
+		newDeepSeek(cfg),
 		loc,
 	})
 	eng.MaxTryProviders = cfg.Engine.MaxTryFetchProviders
@@ -194,57 +189,4 @@ func writeFetchFile(path string, resp fetch.Response, asJSON, explain bool) erro
 	}
 	output.FetchTextFile(path, resp, explain)
 	return nil
-}
-
-func newFetchKeenable(cfg *config.Config) *fetchkeenable.Provider {
-	p := fetchkeenable.New(keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key))
-	p.BaseURL = firstNonEmpty(
-		os.Getenv("SRCHQ_KEENABLE_URL"),
-		cfg.Providers.Keenable.BaseURL,
-		p.BaseURL,
-	)
-	if cfg.Providers.Keenable.SupportsPDF != nil {
-		p.PDFSupport = *cfg.Providers.Keenable.SupportsPDF
-	}
-	return p
-}
-
-func newFetchDeepSeek(cfg *config.Config) *fetchdeepseek.Provider {
-	p := fetchdeepseek.New(keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key))
-	if u := os.Getenv("SRCHQ_DEEPSEEK_URL"); u != "" {
-		p.BaseURL = u
-	}
-	return p
-}
-
-func newFetchTavily(cfg *config.Config) *fetchtavily.Provider {
-	p := fetchtavily.New(keyOr(os.Getenv("TAVILY_API_KEY"), cfg.Providers.Tavily.Key))
-	p.BaseURL = firstNonEmpty(
-		os.Getenv("SRCHQ_TAVILY_URL"),
-		cfg.Providers.Tavily.BaseURL,
-		p.BaseURL,
-	)
-	p.ExtractDepth = cfg.Providers.Tavily.ExtractDepth
-	if cfg.Providers.Tavily.SupportsPDF != nil {
-		p.PDFSupport = *cfg.Providers.Tavily.SupportsPDF
-	}
-	return p
-}
-
-func newFetchExa(cfg *config.Config) *fetchexa.Provider {
-	p := fetchexa.New(keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key))
-	p.BaseURL = firstNonEmpty(
-		os.Getenv("SRCHQ_EXA_URL"),
-		cfg.Providers.Exa.BaseURL,
-		p.BaseURL,
-	)
-	p.MCPURL = firstNonEmpty(
-		os.Getenv("SRCHQ_EXA_MCP_URL"),
-		cfg.Providers.Exa.MCPURL,
-		p.MCPURL,
-	)
-	if cfg.Providers.Exa.SupportsPDF != nil {
-		p.PDFSupport = *cfg.Providers.Exa.SupportsPDF
-	}
-	return p
 }

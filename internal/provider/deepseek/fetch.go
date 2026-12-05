@@ -14,48 +14,17 @@ import (
 	"srchq/internal/fetch"
 )
 
-const DefaultBaseURL = "https://api.deepseek.com"
-
 // minDomainGap paces requests to the same host: DeepSeek applies an
 // undocumented per-domain QPS limit on top of the account-level 25 QPS,
 // and back-to-back reads of one site trip 429s easily.
 const minDomainGap = 150 * time.Millisecond
 
-type Provider struct {
-	APIKey  string
-	BaseURL string
-	// MinGap is the minimum gap between requests to the same host.
-	// 0 disables pacing (used by tests).
-	MinGap time.Duration
-	Client *http.Client
-
-	mu     sync.Mutex
-	lastAt map[string]time.Time
-}
-
-func New(apiKey string) *Provider {
-	return &Provider{
-		APIKey:  apiKey,
-		BaseURL: DefaultBaseURL,
-		MinGap:  minDomainGap,
-		Client:  &http.Client{},
-		lastAt:  make(map[string]time.Time),
-	}
-}
-
-func (p *Provider) Name() string { return "deepseek" }
-
-func (p *Provider) tier() string { return "keyed" }
-
-// DeepSeek's tools API is keyed-only: no anonymous channel exists.
-func (p *Provider) Configured() bool { return strings.TrimSpace(p.APIKey) != "" }
+// Fetch consumes paid quota (5 CNY per 1000 successful requests).
+func (p *Provider) Metered() bool { return true }
 
 // The fetch endpoint returns web-page text; PDFs are handled by DeepSeek's
 // separate document-parsing product, not by this endpoint.
 func (p *Provider) SupportsPDF() bool { return false }
-
-// Fetch consumes paid quota (5 CNY per 1000 successful requests).
-func (p *Provider) Metered() bool { return true }
 
 type fetchRequest struct {
 	URL string `json:"url"`
@@ -73,14 +42,22 @@ type errorBody struct {
 	} `json:"error"`
 }
 
+// fetchPacer 记录每个 host 的最近请求时间，实现同域最小间隔。
+type fetchPacer struct {
+	minGap time.Duration
+	mu     sync.Mutex
+	lastAt map[string]time.Time
+}
+
 // Fetch reads pages one URL at a time (the upstream endpoint is
 // single-URL), pacing per domain, and translates each per-call failure
 // into that Page's error — a 404 from DeepSeek is a business failure for
 // that URL, not a provider outage.
 func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fetch.Page, error) {
+	pacer := &fetchPacer{minGap: p.minGap(), lastAt: make(map[string]time.Time)}
 	pages := make([]fetch.Page, len(urls))
 	for i, u := range urls {
-		pages[i] = p.fetchOne(ctx, u, maxChars)
+		pages[i] = p.fetchOne(ctx, pacer, u, maxChars)
 		if ctx.Err() != nil {
 			// The overall deadline is gone; mark the rest so callers see
 			// why they carry no content.
@@ -93,10 +70,10 @@ func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fe
 	return pages, nil
 }
 
-func (p *Provider) fetchOne(ctx context.Context, u string, maxChars int) fetch.Page {
+func (p *Provider) fetchOne(ctx context.Context, pacer *fetchPacer, u string, maxChars int) fetch.Page {
 	page := fetch.Page{URL: u, Tier: p.tier(), Format: "markdown"}
 
-	p.pace(ctx, u)
+	pacer.pace(ctx, u)
 
 	body, err := json.Marshal(fetchRequest{URL: u})
 	if err != nil {
@@ -144,23 +121,23 @@ func (p *Provider) fetchOne(ctx context.Context, u string, maxChars int) fetch.P
 	return page
 }
 
-// pace sleeps until minDomainGap has passed since the previous request to
-// the same host.
-func (p *Provider) pace(ctx context.Context, u string) {
-	if p.MinGap <= 0 {
+// pace sleeps until minGap has passed since the previous request to the
+// same host.
+func (f *fetchPacer) pace(ctx context.Context, u string) {
+	if f.minGap <= 0 {
 		return
 	}
 	host := hostOf(u)
-	p.mu.Lock()
-	last := p.lastAt[host]
-	wait := time.Until(last.Add(p.MinGap))
+	f.mu.Lock()
+	last := f.lastAt[host]
+	wait := time.Until(last.Add(f.minGap))
 	if wait > 0 {
-		p.lastAt[host] = last.Add(p.MinGap)
+		f.lastAt[host] = last.Add(f.minGap)
 	} else {
-		p.lastAt[host] = time.Now()
+		f.lastAt[host] = time.Now()
 		wait = 0
 	}
-	p.mu.Unlock()
+	f.mu.Unlock()
 	if wait > 0 {
 		select {
 		case <-time.After(wait):

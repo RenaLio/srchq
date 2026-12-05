@@ -1,23 +1,28 @@
-# deepseek（search 适配器）
+# deepseek
 
-DeepSeek Tools API 的 search 适配器。**仅 keyed**：上游无 keyless/匿名通道，
+DeepSeek Tools API 的 srchq 适配器。**仅 keyed**：上游无 keyless/匿名通道，
 无 key 时该 provider 被 `Configured()=false` 跳过（不会真连）。
 
-- **keyed**：`POST /v1/tools/search`（`Authorization: Bearer <key>`）
-- 计费：5 元 / 1000 次成功请求（失败/无结果不计费）；限流账号级 100 QPS
+- `search.go`：`search.Provider` 实现，`POST /v1/tools/search`
+- `fetch.go`：`fetch.Provider` 实现，`POST /v1/tools/fetch`（上游单 URL，
+  适配器内部逐个调用）
+- 计费：search/fetch 均 5 元 / 1000 次成功请求（失败/无结果不计费）；
+  限流账号级 search 100 QPS、fetch 25 QPS + 未公开的域名级 QPS
 
 官方文档地址：
 
 - Search API：https://api-docs.deepseek.com/zh-cn/api/search
+- Fetch API：https://api-docs.deepseek.com/zh-cn/api/fetch
 - 搜索语法（query 操作符）：https://api-docs.deepseek.com/zh-cn/guides/search
 - 定价：https://api-docs.deepseek.com/zh-cn/quick_start/pricing
 
 Markdown 版：
 
 - Search API：https://api-docs.deepseek.com/zh-cn/api/search.md
+- Fetch API：https://api-docs.deepseek.com/zh-cn/api/fetch.md
 - 指南：https://api-docs.deepseek.com/zh-cn/guides/search.md
 
-## 参数映射
+## 参数映射（search）
 
 | CLI 过滤器 | Deepseek 表达 |
 | --- | --- |
@@ -37,4 +42,7 @@ Markdown 版：
 - 无发布日期的页面其 `date` 为 null（隐藏）；日期过滤对无日期页面的行为
   上游文档未说明
 - `authority`（权威度）字段上游有但我们接口无对应字段，丢弃
-- 402 = 余额不足（按次付费很快耗尽），错误透传，不可重试
+- fetch `SupportsPDF` = false（PDF 走上游单独的文件解析产品）
+- fetch 同域限速：同一 host 请求间隔 ≥150ms（域名级 QPS 上限未知，防 429）
+- 402 = 余额不足（按次付费很快耗尽），错误以 `insufficient_credits` 透传，
+  不可重试；429 无 Retry-After 说明——不做自动退避，交给回退链下一家

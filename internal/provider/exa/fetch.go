@@ -13,57 +13,12 @@ import (
 	"srchq/internal/mcp"
 )
 
-const (
-	DefaultBaseURL = "https://api.exa.ai"
-	// The hosted MCP server enables only the default tools unless an explicit
-	// ?tools= list is given, so the default URL opts in to the advanced
-	// search tool; the list also keeps web_fetch_exa for this adapter.
-	// The search adapter shares this config value.
-	DefaultMCPURL = "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa"
-
-	mcpToolFetch = "web_fetch_exa"
-	tierKeyed    = "keyed"
-	tierKeyless  = "keyless"
-)
-
-type Provider struct {
-	APIKey  string
-	BaseURL string // REST /contents, used with a key
-	MCPURL  string // hosted MCP server, used keyless
-	// PDFSupport is the configurable PDF capability flag (config key
-	// supports_pdf). Both the keyed REST path and the keyless MCP tool
-	// extract PDFs reliably, so the code default is true.
-	PDFSupport bool
-	Client     *http.Client
-}
-
-func New(apiKey string) *Provider {
-	return &Provider{
-		APIKey:     apiKey,
-		BaseURL:    DefaultBaseURL,
-		MCPURL:     DefaultMCPURL,
-		PDFSupport: true,
-		Client:     &http.Client{},
-	}
-}
-
-func (p *Provider) Name() string { return "exa" }
-
-func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
-
 // Fetch consumes remote quota (keyed credits or keyless shared pool).
 func (p *Provider) Metered() bool { return true }
 
-// REST requires an API key, but the hosted MCP server works keyless with
-// rate limits, so the provider is always usable.
-func (p *Provider) Configured() bool { return true }
-
-func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fetch.Page, error) {
-	if p.APIKey != "" {
-		return p.fetchREST(ctx, urls, maxChars)
-	}
-	return p.fetchMCP(ctx, urls, maxChars)
-}
+// Both the keyed REST /contents path and the keyless MCP web_fetch_exa tool
+// extract PDFs reliably.
+func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
 
 type contentsRequest struct {
 	URLs []string `json:"urls"`
@@ -76,6 +31,13 @@ type contentsResponse struct {
 		Title string `json:"title"`
 		Text  string `json:"text"`
 	} `json:"results"`
+}
+
+func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fetch.Page, error) {
+	if p.APIKey != "" {
+		return p.fetchREST(ctx, urls, maxChars)
+	}
+	return p.fetchMCP(ctx, urls, maxChars)
 }
 
 func (p *Provider) fetchREST(ctx context.Context, urls []string, maxChars int) ([]fetch.Page, error) {

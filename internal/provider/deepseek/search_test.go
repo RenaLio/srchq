@@ -110,14 +110,15 @@ func TestSearchComposesQueryOperators(t *testing.T) {
 	}
 }
 
-func TestSearchQueryBudgetTruncatesQueryDropsOps(t *testing.T) {
-	long := strings.Repeat("word ", 40) // 200 runes
-	req := search.Request{Query: strings.TrimSpace(long), Limit: 1, Lang: "zh", After: "2025-01-01"}
+func TestSearchQueryBudgetTruncatesQueryKeepsOps(t *testing.T) {
+	long := strings.TrimSpace(strings.Repeat("word ", 40)) // ~199 runes
+	req := search.Request{Query: long, Limit: 1, Lang: "zh", After: "2025-01-01"}
 
 	got := composeQuery(req)
 	if n := len([]rune(got)); n > maxQueryRunes {
 		t.Errorf("composed query = %d runes, want <= %d", n, maxQueryRunes)
 	}
+	// Operators are hard filters: they survive, the query text is what gets cut.
 	for _, want := range []string{"lang:zh", "after:2025-01-01"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("composed = %q, operators must survive over query text", got)

@@ -14,11 +14,11 @@ import (
 
 	"srchq/internal/config"
 	"srchq/internal/output"
+	"srchq/internal/provider/deepseek"
+	"srchq/internal/provider/exa"
+	"srchq/internal/provider/keenable"
+	"srchq/internal/provider/tavily"
 	"srchq/internal/search"
-	searchdeepseek "srchq/internal/search/deepseek"
-	searchexa "srchq/internal/search/exa"
-	searchkeenable "srchq/internal/search/keenable"
-	searchtavily "srchq/internal/search/tavily"
 )
 
 // validSearchProvider lists the providers the search CLI can address.
@@ -311,19 +311,26 @@ func outFlag(cmd *cobra.Command) string {
 	return v
 }
 
-func newTavily(cfg *config.Config) *searchtavily.Provider {
-	p := searchtavily.New(keyOr(os.Getenv("TAVILY_API_KEY"), cfg.Providers.Tavily.Key))
+// 4 个厂商各构造一次，同一实例同时满足 search.Provider 与 fetch.Provider
+// （方案 X）：两台引擎共享同一份认证与连接配置。
+
+func newTavily(cfg *config.Config) *tavily.Provider {
+	p := tavily.New(keyOr(os.Getenv("TAVILY_API_KEY"), cfg.Providers.Tavily.Key))
 	p.BaseURL = firstNonEmpty(
 		os.Getenv("SRCHQ_TAVILY_URL"),
 		cfg.Providers.Tavily.BaseURL,
 		p.BaseURL,
 	)
 	p.SearchDepth = cfg.Providers.Tavily.SearchDepth
+	p.ExtractDepth = cfg.Providers.Tavily.ExtractDepth
+	if cfg.Providers.Tavily.SupportsPDF != nil {
+		p.PDFSupport = *cfg.Providers.Tavily.SupportsPDF
+	}
 	return p
 }
 
-func newExa(cfg *config.Config) *searchexa.Provider {
-	p := searchexa.New(keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key))
+func newExa(cfg *config.Config) *exa.Provider {
+	p := exa.New(keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key))
 	p.BaseURL = firstNonEmpty(
 		os.Getenv("SRCHQ_EXA_URL"),
 		cfg.Providers.Exa.BaseURL,
@@ -334,11 +341,14 @@ func newExa(cfg *config.Config) *searchexa.Provider {
 		cfg.Providers.Exa.MCPURL,
 		p.MCPURL,
 	)
+	if cfg.Providers.Exa.SupportsPDF != nil {
+		p.PDFSupport = *cfg.Providers.Exa.SupportsPDF
+	}
 	return p
 }
 
-func newKeenable(cfg *config.Config) *searchkeenable.Provider {
-	p := searchkeenable.New(keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key))
+func newKeenable(cfg *config.Config) *keenable.Provider {
+	p := keenable.New(keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key))
 	p.BaseURL = firstNonEmpty(
 		os.Getenv("SRCHQ_KEENABLE_URL"),
 		cfg.Providers.Keenable.BaseURL,
@@ -347,8 +357,8 @@ func newKeenable(cfg *config.Config) *searchkeenable.Provider {
 	return p
 }
 
-func newDeepSeek(cfg *config.Config) *searchdeepseek.Provider {
-	p := searchdeepseek.New(keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key))
+func newDeepSeek(cfg *config.Config) *deepseek.Provider {
+	p := deepseek.New(keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key))
 	if u := firstNonEmpty(os.Getenv("SRCHQ_DEEPSEEK_URL"), cfg.Providers.DeepSeek.BaseURL); u != "" {
 		p.BaseURL = u
 	}

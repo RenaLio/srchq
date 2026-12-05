@@ -6,10 +6,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-
-	"srchq/internal/search"
 	"strings"
 	"testing"
+
+	"srchq/internal/search"
 )
 
 func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
@@ -35,7 +35,6 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
-	results := out.Results
 	if gotPath != "/search" {
 		t.Errorf("path = %q, want /search", gotPath)
 	}
@@ -46,16 +45,17 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 		t.Errorf("numResults = %v, want 5", gotBody["numResults"])
 	}
 	contents, ok := gotBody["contents"].(map[string]any)
-	if !ok || contents["highlights"] != true {
-		t.Errorf("contents = %v, want highlights=true", gotBody["contents"])
-	}
 	if !ok {
 		t.Fatalf("contents missing")
+	}
+	if contents["highlights"] != true {
+		t.Errorf("contents = %v, want highlights=true", gotBody["contents"])
 	}
 	summary, ok := contents["summary"].(map[string]any)
 	if !ok || len(summary) != 0 {
 		t.Errorf("contents.summary = %v, want an empty object (default summary)", contents["summary"])
 	}
+	results := out.Results
 	if len(results) != 1 {
 		t.Fatalf("results = %d, want 1", len(results))
 	}

@@ -12,41 +12,12 @@ import (
 	"srchq/internal/fetch"
 )
 
-const DefaultBaseURL = "https://api.keenable.ai"
-
-// Keyless requests must name the calling app (upstream requirement);
-// missing header returns 400 missing_app_title.
-const appTitle = "srchq"
-
-type Provider struct {
-	APIKey  string
-	BaseURL string
-	// PDFSupport is the configurable PDF capability flag (config key
-	// supports_pdf). The code default is true: upstream docs say "PDFs
-	// and other text documents come back as markdown too".
-	PDFSupport bool
-	Client     *http.Client
-}
-
-func New(apiKey string) *Provider {
-	return &Provider{
-		APIKey:     apiKey,
-		BaseURL:    DefaultBaseURL,
-		PDFSupport: true,
-		Client:     &http.Client{},
-	}
-}
-
-func (p *Provider) Name() string { return "keenable" }
-
-// Fetch has a dedicated public endpoint (up to 10 URLs per call, matching
-// the CLI-wide cap), so the provider is always usable.
-func (p *Provider) Configured() bool { return true }
-
-func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
-
 // Fetch consumes remote quota (keyed credits or keyless shared pool).
 func (p *Provider) Metered() bool { return true }
+
+// Upstream documents "PDFs and other text documents come back as markdown
+// too", so the fetch side supports PDFs.
+func (p *Provider) SupportsPDF() bool { return true }
 
 type fetchRequest struct {
 	URLs    []string      `json:"urls"`
@@ -84,11 +55,7 @@ func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fe
 		return nil, err
 	}
 
-	endpoint := strings.TrimRight(p.BaseURL, "/") + "/v1/fetch"
-	if strings.TrimSpace(p.APIKey) == "" {
-		endpoint += "/public"
-	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, p.endpoint("fetch"), bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -151,21 +118,4 @@ func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fe
 		out = append(out, page)
 	}
 	return out, nil
-}
-
-func (p *Provider) tier() string {
-	if strings.TrimSpace(p.APIKey) != "" {
-		return "keyed"
-	}
-	return "keyless"
-}
-
-// authorize authenticates the request: API key on the keyed endpoint,
-// app-title header on the public (keyless) endpoint.
-func (p *Provider) authorize(httpReq *http.Request) {
-	if strings.TrimSpace(p.APIKey) != "" {
-		httpReq.Header.Set("X-API-Key", p.APIKey)
-	} else {
-		httpReq.Header.Set("X-Keenable-Title", appTitle)
-	}
 }

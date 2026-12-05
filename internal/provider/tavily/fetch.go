@@ -13,71 +13,29 @@ import (
 	"srchq/internal/pool"
 )
 
+// Presets likely to move into the global config later.
 const (
-	// DefaultBaseURL is the Tavily API base URL.
-	DefaultBaseURL = "https://api.tavily.com"
-
-	// Presets likely to move into the global config later.
 	defaultFormat       = "markdown" // "text" or "markdown"
-	defaultExtractDepth = "basic"
 	defaultMaxBatch     = 20
 	defaultChunkWorkers = 2
 )
 
-// API-fixed protocol constants; not config material.
-const (
-	accessModeHeader  = "X-Tavily-Access-Mode"
-	accessModeKeyless = "keyless"
-	authScheme        = "Bearer"
-)
-
-type Provider struct {
-	APIKey       string
-	BaseURL      string
-	ExtractDepth string
-	// PDFSupport is the configurable PDF capability flag (config key
-	// supports_pdf). The code default is false: Tavily's extract endpoint
-	// answers PDF URLs with binary garbage marked as success (observed).
-	PDFSupport bool
-	Client     *http.Client
-}
-
-func New(apiKey string) *Provider {
-	return &Provider{
-		APIKey:       apiKey,
-		BaseURL:      DefaultBaseURL,
-		ExtractDepth: defaultExtractDepth,
-		Client:       &http.Client{},
-	}
-}
-
-func (p *Provider) Name() string { return "tavily" }
-
+// Tavily extract 对 PDF 会把二进制垃圾标成成功（实测），所以不路由 PDF。
 func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
 
 // Fetch consumes remote quota (keyed credits or keyless shared pool).
 func (p *Provider) Metered() bool { return true }
 
-// depth returns the effective extract depth, falling back to the preset
-// when the field is left empty.
-func (p *Provider) depth() string {
-	if strings.TrimSpace(p.ExtractDepth) == "" {
-		return defaultExtractDepth
+func (p *Provider) fetchDepth() string {
+	if s := strings.TrimSpace(p.ExtractDepth); s != "" {
+		return s
 	}
-	return p.ExtractDepth
+	return "basic"
 }
 
-func (p *Provider) tier() string {
-	access := accessModeKeyless
-	if p.APIKey != "" {
-		access = "keyed"
-	}
-	return access + "_" + p.depth()
+func (p *Provider) fetchTier() string {
+	return p.access() + "_" + p.fetchDepth()
 }
-
-// Extract works keyless within a fair-use rate limit, so the provider is
-// always usable; the key only upgrades the request to a keyed account.
-func (p *Provider) Configured() bool { return true }
 
 type extractRequest struct {
 	URLs         []string `json:"urls"`
@@ -139,7 +97,7 @@ func (p *Provider) extract(ctx context.Context, urls []string, maxChars int) ([]
 	body, err := json.Marshal(extractRequest{
 		URLs:         urls,
 		Format:       defaultFormat,
-		ExtractDepth: p.depth(),
+		ExtractDepth: p.fetchDepth(),
 	})
 	if err != nil {
 		return nil, err
@@ -150,11 +108,7 @@ func (p *Provider) extract(ctx context.Context, urls []string, maxChars int) ([]
 	if err != nil {
 		return nil, err
 	}
-	if p.APIKey != "" {
-		httpReq.Header.Set("Authorization", authScheme+" "+p.APIKey)
-	} else {
-		httpReq.Header.Set(accessModeHeader, accessModeKeyless)
-	}
+	p.authorize(httpReq)
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := p.Client.Do(httpReq)
@@ -178,7 +132,7 @@ func (p *Provider) extract(ctx context.Context, urls []string, maxChars int) ([]
 	}
 
 	out := make([]fetch.Page, 0, len(parsed.Results)+len(parsed.FailedResults))
-	tier := p.tier()
+	tier := p.fetchTier()
 	for _, r := range parsed.Results {
 		content := strings.TrimSpace(r.RawContent)
 		if content == "" {

@@ -9,50 +9,10 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"srchq/internal/search"
 )
-
-const DefaultBaseURL = "https://api.deepseek.com"
-
-// maxQueryRunes is the upstream hard limit on the query field: 1-128
-// Unicode characters, operators included.
-const maxQueryRunes = 128
-
-type Provider struct {
-	APIKey  string
-	BaseURL string
-	Client  *http.Client
-}
-
-func New(apiKey string) *Provider {
-	return &Provider{
-		APIKey:  apiKey,
-		BaseURL: DefaultBaseURL,
-		Client:  &http.Client{Timeout: 15 * time.Second},
-	}
-}
-
-func (p *Provider) Name() string { return "deepseek" }
-
-// DeepSeek's tools API is keyed-only: no anonymous channel exists.
-func (p *Provider) Configured() bool { return strings.TrimSpace(p.APIKey) != "" }
-
-// All five filters are supported through query operators (site:, -site:,
-// lang:, after:, before:) rather than structured parameters.
-func (p *Provider) FilterSupport() map[string]bool {
-	return map[string]bool{
-		"lang":         true,
-		"after":        true,
-		"before":       true,
-		"site":         true,
-		"exclude-site": true,
-	}
-}
-
-func (p *Provider) tier() string { return "keyed" }
 
 type searchRequest struct {
 	Query       string `json:"query"`
@@ -71,6 +31,18 @@ type searchResponse struct {
 		SiteIcon    *string  `json:"site_icon"`
 		Date        *string  `json:"date"`
 	} `json:"results"`
+}
+
+// All five filters are supported through query operators (site:, -site:,
+// lang:, after:, before:) rather than structured parameters.
+func (p *Provider) FilterSupport() map[string]bool {
+	return map[string]bool{
+		"lang":         true,
+		"after":        true,
+		"before":       true,
+		"site":         true,
+		"exclude-site": true,
+	}
 }
 
 func (p *Provider) Search(ctx context.Context, req search.Request) (search.SearchOutput, error) {

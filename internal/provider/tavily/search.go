@@ -9,61 +9,9 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"srchq/internal/search"
 )
-
-const DefaultBaseURL = "https://api.tavily.com"
-
-// API-fixed protocol constants; not config material.
-const (
-	accessModeHeader  = "X-Tavily-Access-Mode"
-	accessModeKeyless = "keyless"
-	authScheme        = "Bearer"
-)
-
-type Provider struct {
-	APIKey      string
-	BaseURL     string
-	SearchDepth string
-	Client      *http.Client
-}
-
-func New(apiKey string) *Provider {
-	return &Provider{
-		APIKey:      apiKey,
-		BaseURL:     DefaultBaseURL,
-		SearchDepth: "basic",
-		Client:      &http.Client{Timeout: 15 * time.Second},
-	}
-}
-
-func (p *Provider) Name() string { return "tavily" }
-
-// Search and extract are keyless-capable within a fair-use rate limit, so
-// the provider is always usable; the key only upgrades to a keyed account.
-func (p *Provider) Configured() bool { return true }
-
-func (p *Provider) tier() string {
-	access := accessModeKeyless
-	if strings.TrimSpace(p.APIKey) != "" {
-		access = "keyed"
-	}
-	depth := strings.TrimSpace(p.SearchDepth)
-	if depth == "" {
-		depth = "basic"
-	}
-	return access + "_" + depth
-}
-
-// All requested filters are supported natively via search parameters.
-func (p *Provider) FilterSupport() map[string]bool {
-	return map[string]bool{
-		"lang": true, "after": true, "before": true,
-		"site": true, "exclude-site": true,
-	}
-}
 
 type searchRequest struct {
 	Query                 string   `json:"query"`
@@ -89,6 +37,14 @@ type searchResponse struct {
 		Score         *float64 `json:"score"`
 		PublishedDate string   `json:"published_date"`
 	} `json:"results"`
+}
+
+// 所有过滤器原生支持（language/start_date/include_domains/...）。
+func (p *Provider) FilterSupport() map[string]bool {
+	return map[string]bool{
+		"lang": true, "after": true, "before": true,
+		"site": true, "exclude-site": true,
+	}
 }
 
 func (p *Provider) Search(ctx context.Context, req search.Request) (search.SearchOutput, error) {
@@ -132,12 +88,8 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 	if err != nil {
 		return search.SearchOutput{}, err
 	}
+	p.authorize(httpReq)
 	httpReq.Header.Set("Content-Type", "application/json")
-	if strings.TrimSpace(p.APIKey) != "" {
-		httpReq.Header.Set("Authorization", authScheme+" "+p.APIKey)
-	} else {
-		httpReq.Header.Set(accessModeHeader, accessModeKeyless)
-	}
 
 	resp, err := p.Client.Do(httpReq)
 	if err != nil {
@@ -182,5 +134,12 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 	if !req.Raw {
 		rawOut = nil
 	}
-	return search.SearchOutput{Results: out, Raw: rawOut, Tier: p.tier()}, nil
+	return search.SearchOutput{Results: out, Raw: rawOut, Tier: p.access() + "_" + p.searchDepth()}, nil
+}
+
+func (p *Provider) searchDepth() string {
+	if s := strings.TrimSpace(p.SearchDepth); s != "" {
+		return s
+	}
+	return "basic"
 }

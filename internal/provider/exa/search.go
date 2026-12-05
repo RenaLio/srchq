@@ -9,76 +9,10 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"srchq/internal/mcp"
 	"srchq/internal/search"
 )
-
-const (
-	DefaultBaseURL = "https://api.exa.ai"
-	// The hosted MCP server enables only the default tools unless an explicit
-	// ?tools= list is given, so the default URL opts in to the advanced
-	// search tool; the list also keeps web_fetch_exa for the fetch adapter,
-	// which shares this config value.
-	DefaultMCPURL = "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa"
-
-	mcpToolSearch = "web_search_advanced_exa"
-	tierKeyed     = "keyed"
-	tierKeyless   = "keyless"
-)
-
-type Provider struct {
-	APIKey  string
-	BaseURL string // REST /search, used with a key
-	MCPURL  string // hosted MCP server, used keyless
-	Client  *http.Client
-}
-
-func New(apiKey string) *Provider {
-	return &Provider{
-		APIKey:  apiKey,
-		BaseURL: DefaultBaseURL,
-		MCPURL:  DefaultMCPURL,
-		Client:  &http.Client{Timeout: 15 * time.Second},
-	}
-}
-
-func (p *Provider) Name() string { return "exa" }
-
-// REST requires an API key, but the hosted MCP server works keyless with
-// rate limits, so the provider is always usable.
-func (p *Provider) Configured() bool { return true }
-
-// The spec requires ISO 8601 date-time for published-date filters; the CLI
-// works with date-only strings, so widen the end of the window to cover the
-// whole last day.
-func dayStart(s string) string {
-	if len(s) == 10 {
-		return s + "T00:00:00Z"
-	}
-	return s
-}
-
-func dayEnd(s string) string {
-	if len(s) == 10 {
-		return s + "T23:59:59Z"
-	}
-	return s
-}
-
-// REST supports date and domain filters natively; the keyless MCP channel
-// uses the web_search_advanced_exa tool, which supports the same filters
-// (but no language).
-func (p *Provider) FilterSupport() map[string]bool {
-	return map[string]bool{
-		"lang":         false,
-		"after":        true,
-		"before":       true,
-		"site":         true,
-		"exclude-site": true,
-	}
-}
 
 type searchRequest struct {
 	Query              string   `json:"query"`
@@ -113,8 +47,37 @@ type searchResponse struct {
 	} `json:"results"`
 }
 
+// The spec requires ISO 8601 date-time for published-date filters; the CLI
+// works with date-only strings, so widen the end of the window to cover the
+// whole last day.
+func dayStart(s string) string {
+	if len(s) == 10 {
+		return s + "T00:00:00Z"
+	}
+	return s
+}
+
+func dayEnd(s string) string {
+	if len(s) == 10 {
+		return s + "T23:59:59Z"
+	}
+	return s
+}
+
+// The index has no language capability. Dates and domains are native
+// filters on both the keyed REST and the keyless MCP channel.
+func (p *Provider) FilterSupport() map[string]bool {
+	return map[string]bool{
+		"lang":         false,
+		"after":        true,
+		"before":       true,
+		"site":         true,
+		"exclude-site": true,
+	}
+}
+
 func (p *Provider) Search(ctx context.Context, req search.Request) (search.SearchOutput, error) {
-	if strings.TrimSpace(p.APIKey) != "" {
+	if p.APIKey != "" {
 		return p.searchREST(ctx, req)
 	}
 	return p.searchMCP(ctx, req)

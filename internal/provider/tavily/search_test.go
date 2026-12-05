@@ -36,12 +36,11 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
-	results := out.Results
 	if gotPath != "/search" {
 		t.Errorf("path = %q, want /search", gotPath)
 	}
 	if gotAuth != "Bearer test-key" {
-		t.Errorf("authorization = %q, want Bearer test-key", gotAuth)
+		t.Errorf("authorization = %q", gotAuth)
 	}
 	if gotBody["max_results"] != float64(5) {
 		t.Errorf("max_results = %v, want 5", gotBody["max_results"])
@@ -52,6 +51,7 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	if gotBody["include_favicon"] != true {
 		t.Errorf("include_favicon = %v, want true", gotBody["include_favicon"])
 	}
+	results := out.Results
 	if len(results) != 1 {
 		t.Fatalf("results = %d, want 1", len(results))
 	}
@@ -132,6 +132,16 @@ func TestSearchLanguageFilterIsStrict(t *testing.T) {
 	}
 }
 
+func TestSearchFilterSupportAllTrue(t *testing.T) {
+	p := New("")
+	support := p.FilterSupport()
+	for _, name := range []string{"lang", "after", "before", "site", "exclude-site"} {
+		if !support[name] {
+			t.Errorf("filter %q should be supported natively", name)
+		}
+	}
+}
+
 func TestSearchReportsHTTPError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -145,15 +155,5 @@ func TestSearchReportsHTTPError(t *testing.T) {
 	_, err := p.Search(context.Background(), search.Request{Query: "q", Limit: 1})
 	if err == nil || !strings.Contains(err.Error(), "429") {
 		t.Fatalf("err = %v, want HTTP 429", err)
-	}
-}
-
-func TestFilterSupportAllTrue(t *testing.T) {
-	p := New("")
-	support := p.FilterSupport()
-	for _, name := range []string{"lang", "after", "before", "site", "exclude-site"} {
-		if !support[name] {
-			t.Errorf("filter %q should be supported natively", name)
-		}
 	}
 }
