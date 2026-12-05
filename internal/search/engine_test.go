@@ -176,6 +176,47 @@ func TestAggregateAllFailed(t *testing.T) {
 	}
 }
 
+func TestOrderAppendsUnrankedProviders(t *testing.T) {
+	a := &fakeProvider{name: "a", configured: true, fail: true}
+	b := &fakeProvider{name: "b", configured: true, results: []Result{{Title: "ok"}}}
+	c := &fakeProvider{name: "c", configured: true, results: []Result{{Title: "ok2"}}}
+	eng := New(providers(a, b, c))
+
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "order", "", []string{"a"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.Providers) != 3 {
+		t.Fatalf("runs = %d, want 3", len(resp.Providers))
+	}
+	if resp.Providers[0].OK || resp.Providers[0].Attempted != true {
+		t.Errorf("ranked provider should be attempted first: %+v", resp.Providers[0])
+	}
+	if !resp.Providers[1].OK {
+		t.Errorf("unranked provider must stay reachable as fallback: %+v", resp.Providers[1])
+	}
+	if resp.Providers[2].Attempted {
+		t.Errorf("third provider should not be attempted once b answers: %+v", resp.Providers[2])
+	}
+	if b.calls != 1 {
+		t.Errorf("unranked provider calls = %d, want 1", b.calls)
+	}
+}
+
+func TestAggregateAllIncludesUnrankedProviders(t *testing.T) {
+	a := &fakeProvider{name: "a", configured: true, results: []Result{{Title: "a"}}}
+	b := &fakeProvider{name: "b", configured: true, results: []Result{{Title: "b"}}}
+	eng := New(providers(a, b))
+
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "aggregate", "", []string{"a"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.Providers) != 2 || b.calls != 1 {
+		t.Errorf("aggregate must attempt unranked providers too: runs=%d calls=%d", len(resp.Providers), b.calls)
+	}
+}
+
 func TestUnsupportedFiltersMarked(t *testing.T) {
 	exa := &fakeProvider{
 		name:       "exa",

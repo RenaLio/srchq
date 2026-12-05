@@ -191,13 +191,22 @@ func (e *Engine) resolveProviders(order []string) ([]Provider, error) {
 	if len(order) == 0 {
 		return e.providers, nil
 	}
-	var out []Provider
+	// order ranks the listed providers first; the rest stay reachable
+	// as fallback in registration order instead of being dropped.
+	ranked := make(map[string]bool, len(order))
+	out := make([]Provider, 0, len(e.providers)+len(order))
 	for _, name := range order {
 		p := e.find(name)
 		if p == nil {
 			return nil, fmt.Errorf("unknown provider %q", name)
 		}
+		ranked[name] = true
 		out = append(out, p)
+	}
+	for _, p := range e.providers {
+		if !ranked[p.Name()] {
+			out = append(out, p)
+		}
 	}
 	return out, nil
 }

@@ -219,3 +219,24 @@ func TestFetchUnknownProvider(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestFetchOrderAppendsUnrankedProviders(t *testing.T) {
+	fa := &fakeProvider{name: "a", configured: true, err: errors.New("boom")}
+	fb := &fakeProvider{name: "b", configured: true, pages: []Page{{URL: "u1", OK: true, Content: "ok"}}}
+	fc := &fakeProvider{name: "c", configured: true, pages: []Page{{URL: "u1", OK: true, Content: "ok"}}}
+
+	resp, err := New(providers(fa, fb, fc)).Fetch(context.Background(), []string{"u1"}, 0, []string{"a"}, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// "a" is ranked first and fails; "b" is unranked but must stay reachable.
+	if !resp.Pages[0].Page.OK {
+		t.Fatalf("page = %+v, want ok from fallback provider b", resp.Pages[0].Page)
+	}
+	if fb.calls != 1 {
+		t.Errorf("unranked provider b calls = %d, want 1", fb.calls)
+	}
+	if fc.calls != 0 {
+		t.Errorf("provider c calls = %d, want 0 (answered by b)", fc.calls)
+	}
+}

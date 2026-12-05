@@ -33,13 +33,22 @@ func (e *Engine) Search(ctx context.Context, req Request, mode, only string, ord
 		}
 		providers = []Provider{p}
 	} else if len(order) > 0 {
-		providers = nil
+		// order ranks the listed providers first; the rest stay reachable
+		// as fallback in registration order instead of being dropped.
+		ranked := make(map[string]bool, len(order))
+		providers = make([]Provider, 0, len(e.providers)+len(order))
 		for _, name := range order {
 			p := e.find(name)
 			if p == nil {
 				return resp, fmt.Errorf("unknown provider %q", name)
 			}
+			ranked[name] = true
 			providers = append(providers, p)
+		}
+		for _, p := range e.providers {
+			if !ranked[p.Name()] {
+				providers = append(providers, p)
+			}
 		}
 	}
 
