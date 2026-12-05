@@ -393,6 +393,50 @@ func TestSearchJSONWithOutputSuppressesStdout(t *testing.T) {
 	}
 }
 
+func TestOutputNewDirGetsGitignore(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
+	root := t.TempDir()
+	out := filepath.Join(root, "sub", "out.json")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "-o", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	data, err := os.ReadFile(filepath.Join(root, "sub", ".gitignore"))
+	if err != nil {
+		t.Fatalf("read .gitignore: %v", err)
+	}
+	if strings.TrimSpace(string(data)) != "*" {
+		t.Errorf(".gitignore = %q, want \"*\"", data)
+	}
+}
+
+func TestOutputExistingDirKeepsGitignore(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
+	sub := filepath.Join(t.TempDir(), "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitignore := filepath.Join(sub, ".gitignore")
+	if err := os.WriteFile(gitignore, []byte("keepme\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "-o", filepath.Join(sub, "out.json")}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	data, err := os.ReadFile(gitignore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "keepme\n" {
+		t.Errorf(".gitignore = %q, want untouched", data)
+	}
+}
+
 func TestFetchOutputSavesToFile(t *testing.T) {
 	fetchMockTavily(t, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
 	out := filepath.Join(t.TempDir(), "out.md")

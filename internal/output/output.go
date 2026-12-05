@@ -3,8 +3,10 @@ package output
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,8 +15,15 @@ import (
 )
 
 func writeFile(path string, write func(io.Writer) error) error {
-	if dir := filepath.Dir(path); dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir := filepath.Dir(path)
+	created := false
+	if dir != "" && dir != "." {
+		if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return err
+			}
+			created = true
+		} else if err != nil {
 			return err
 		}
 	}
@@ -23,7 +32,28 @@ func writeFile(path string, write func(io.Writer) error) error {
 		return err
 	}
 	defer f.Close()
-	return write(f)
+	if err := write(f); err != nil {
+		return err
+	}
+	if created {
+		if werr := ignoreDirContents(dir); werr != nil {
+			return werr
+		}
+	}
+	return nil
+}
+
+// ignoreDirContents drops a .gitignore into a freshly created output
+// directory (like tvly does), keeping fetched scratch data out of git.
+// Existing directories and .gitignore files are never touched.
+func ignoreDirContents(dir string) error {
+	gitignore := filepath.Join(dir, ".gitignore")
+	if _, err := os.Stat(gitignore); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.WriteFile(gitignore, []byte("*\n"), 0o644)
 }
 
 // JSONFile writes the JSON payload to path, creating parent directories.
