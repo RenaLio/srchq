@@ -26,18 +26,12 @@ type statusOutput struct {
 	ConfigUsed string           `json:"config_used"` // loaded | defaults
 	Providers  []statusProvider `json:"providers"`
 	Defaults   statusDefaults   `json:"defaults"`
-	Engine     statusEngine     `json:"engine"`
 }
 
 type statusDefaults struct {
 	SearchLimit int      `json:"search_limit"`
 	SearchOrder []string `json:"search_order"`
 	FetchOrder  []string `json:"fetch_order"`
-}
-
-type statusEngine struct {
-	SearchTimeout string `json:"search_timeout"`
-	FetchTimeout  string `json:"fetch_timeout"`
 }
 
 func newStatusCmd() *cobra.Command {
@@ -87,10 +81,6 @@ func runStatus(cmd *cobra.Command, cfg *config.Config, configPath, configUsed st
 			SearchLimit: cfg.Defaults.SearchLimit,
 			SearchOrder: cfg.Defaults.SearchOrder,
 			FetchOrder:  cfg.Defaults.FetchOrder,
-		},
-		Engine: statusEngine{
-			SearchTimeout: cfg.Engine.SearchTimeout,
-			FetchTimeout:  cfg.Engine.FetchTimeout,
 		},
 	}
 
@@ -173,17 +163,20 @@ func writeStatusText(cmd *cobra.Command, out statusOutput) {
 		out.Defaults.SearchLimit,
 		strings.Join(out.Defaults.SearchOrder, ","),
 		strings.Join(out.Defaults.FetchOrder, ","))
-	fmt.Fprintf(w, "engine   search_timeout=%s  fetch_timeout=%s\n",
-		out.Engine.SearchTimeout, out.Engine.FetchTimeout)
 	fmt.Fprintln(w)
 	for _, p := range out.Providers {
-		line := fmt.Sprintf("%-8s %-8s %s", p.Surface, p.Name, p.Tier)
+		line := fmt.Sprintf("%-8s %-8s", p.Surface, p.Name)
+		if p.Tier != "" {
+			line += " " + p.Tier
+		}
 		switch {
 		case p.KeyFrom != "":
 			line += "  (key from " + p.KeyFrom + ")"
 		case p.Mode == "keyless":
 			line += "  (no key)"
+		case p.Mode == "no key":
+			line += "  (key required)"
 		}
-		fmt.Fprintln(w, line)
+		fmt.Fprintln(w, strings.TrimRight(line, " "))
 	}
 }
