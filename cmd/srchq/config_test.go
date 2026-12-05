@@ -25,11 +25,14 @@ func writeConfig(t *testing.T, content string) {
 }
 
 func TestFetchPDFSupportFromConfig(t *testing.T) {
+	srv := newTavilyMock(t, `{"results":[{"url":"https://x/doc.pdf","raw_content":"pdf text"}]}`)
 	writeConfig(t, `
 [providers.tavily]
 supports_pdf = true
-`)
-	fetchMockTavily(t, `{"results":[{"url":"https://x/doc.pdf","raw_content":"pdf text"}]}`)
+base_url = "`+srv.URL+`"
+`+keylessOffline+exaOffline)
+	t.Setenv("TAVILY_API_KEY", "test-key")
+	t.Setenv("EXA_API_KEY", "")
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"fetch", "https://x/doc.pdf", "-p", "tavily", "--json"}, &stdout, &stderr)
@@ -81,23 +84,28 @@ fetch_order = ["local", "tavily"]
 }
 
 func TestSearchOrderFromConfig(t *testing.T) {
-	writeConfig(t, `
-[defaults]
-search_order = ["exa", "tavily"]
-`)
 	exaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{"results":[{"url":"https://e.example","title":"E","text":"exa text"}]}`)
 	}))
 	defer exaSrv.Close()
-	t.Setenv("SRCHQ_EXA_URL", exaSrv.URL)
-	t.Setenv("EXA_API_KEY", "k")
 	tavSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{"results":[{"url":"https://t.example","title":"T","content":"tavily text"}]}`)
 	}))
 	defer tavSrv.Close()
-	t.Setenv("SRCHQ_TAVILY_URL", tavSrv.URL)
+	writeConfig(t, `
+[defaults]
+search_order = ["exa", "tavily"]
+
+[providers.exa]
+base_url = "`+exaSrv.URL+`"
+mcp_url = "http://127.0.0.1:1"
+
+[providers.tavily]
+base_url = "`+tavSrv.URL+`"
+`+keylessOffline)
+	t.Setenv("EXA_API_KEY", "k")
 	t.Setenv("TAVILY_API_KEY", "k")
 
 	var stdout, stderr bytes.Buffer
@@ -114,18 +122,7 @@ search_order = ["exa", "tavily"]
 	}
 }
 
-func disableKeylessNetwork(t *testing.T) {
-	t.Helper()
-	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
-	t.Setenv("SRCHQ_KEENABLE_URL", "http://127.0.0.1:1")
-}
-
 func TestConfigKeyEnvPrecedence(t *testing.T) {
-	disableKeylessNetwork(t)
-	writeConfig(t, `
-[providers.tavily]
-key = "tvly-file"
-`)
 	var gotAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
@@ -133,7 +130,11 @@ key = "tvly-file"
 		io.WriteString(w, `{"results":[{"url":"https://a.example","content":"x"}]}`)
 	}))
 	defer srv.Close()
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	writeConfig(t, `
+[providers.tavily]
+key = "tvly-file"
+base_url = "`+srv.URL+`"
+`+keylessOffline+exaOffline)
 	t.Setenv("TAVILY_API_KEY", "tvly-env")
 
 	var stdout, stderr bytes.Buffer
@@ -146,11 +147,6 @@ key = "tvly-file"
 }
 
 func TestConfigKeyFallbackToFile(t *testing.T) {
-	disableKeylessNetwork(t)
-	writeConfig(t, `
-[providers.tavily]
-key = "tvly-file"
-`)
 	var gotAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
@@ -158,7 +154,11 @@ key = "tvly-file"
 		io.WriteString(w, `{"results":[{"url":"https://a.example","content":"x"}]}`)
 	}))
 	defer srv.Close()
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	writeConfig(t, `
+[providers.tavily]
+key = "tvly-file"
+base_url = "`+srv.URL+`"
+`+keylessOffline+exaOffline)
 	t.Setenv("TAVILY_API_KEY", "")
 
 	var stdout, stderr bytes.Buffer
@@ -169,13 +169,7 @@ key = "tvly-file"
 		t.Errorf("auth = %q, want file key", gotAuth)
 	}
 }
-
 func TestFlagLimitBeatsConfig(t *testing.T) {
-	disableKeylessNetwork(t)
-	writeConfig(t, `
-[defaults]
-search_limit = 3
-`)
 	var gotBody map[string]any
 	var results []map[string]string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -193,7 +187,13 @@ search_limit = 3
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	writeConfig(t, `
+[defaults]
+search_limit = 3
+
+[providers.tavily]
+base_url = "`+srv.URL+`"
+`+keylessOffline+exaOffline)
 	t.Setenv("TAVILY_API_KEY", "k")
 
 	var stdout, stderr bytes.Buffer
@@ -213,7 +213,6 @@ search_limit = 3
 		t.Errorf("max_results = %v, want 5 from flag", gotBody["max_results"])
 	}
 }
-
 func TestConfigPathAndInit(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "config.toml")

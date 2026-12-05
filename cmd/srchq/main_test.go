@@ -12,6 +12,19 @@ import (
 	"srchq/internal/search"
 )
 
+// keylessOffline / exaOffline 把 keyless 通道指向不可达地址，测试与真实
+// 网络隔离。注意两者是独立的 TOML table，测试自定义 [providers.exa] 时
+// 要把 mcp_url 离线行写进自己的表里，不能追加 exaOffline。
+const keylessOffline = `
+[providers.keenable]
+base_url = "http://127.0.0.1:1"
+`
+
+const exaOffline = `
+[providers.exa]
+mcp_url = "http://127.0.0.1:1"
+`
+
 func mockTavily(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -19,12 +32,12 @@ func mockTavily(t *testing.T) *httptest.Server {
 		io.WriteString(w, `{"results":[{"title":"Hono","url":"https://hono.dev","content":"routing","score":0.7,"published_date":"2026-11-30"}]}`)
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	writeConfig(t, `
+[providers.tavily]
+base_url = "`+srv.URL+`"
+`+keylessOffline+exaOffline)
 	t.Setenv("TAVILY_API_KEY", "test-key")
 	t.Setenv("EXA_API_KEY", "")
-	// Keep the keyless providers off the real network in tests.
-	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
-	t.Setenv("SRCHQ_KEENABLE_URL", "http://127.0.0.1:1")
 	return srv
 }
 
@@ -83,9 +96,11 @@ func TestRunNoKeysStillAttemptsKeylessTavily(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
 	t.Setenv("KEENABLE_API_KEY", "")
-	t.Setenv("SRCHQ_TAVILY_URL", "http://127.0.0.1:1") // deterministically unreachable
-	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
-	t.Setenv("SRCHQ_KEENABLE_URL", "http://127.0.0.1:1")
+	// 全部 keyless 通道指向不可达地址，确定性地验证"全部失败"路径。
+	writeConfig(t, `
+[providers.tavily]
+base_url = "http://127.0.0.1:1"
+`+keylessOffline+exaOffline)
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"search", "q", "--json"}, &stdout, &stderr)
@@ -99,7 +114,12 @@ func TestRunNoKeysStillAttemptsKeylessTavily(t *testing.T) {
 
 func TestRunExaKeylessAttemptedWithoutKey(t *testing.T) {
 	t.Setenv("EXA_API_KEY", "")
-	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1") // deterministically unreachable
+	// exa MCP 指向不可达地址，确定性地验证失败路径。
+	writeConfig(t, `
+[providers.exa]
+mcp_url = "http://127.0.0.1:1"
+`)
+
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"search", "q", "-p", "exa", "--json"}, &stdout, &stderr)

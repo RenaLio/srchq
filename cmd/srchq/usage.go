@@ -82,11 +82,7 @@ func runUsage(cmd *cobra.Command, cfg *config.Config) error {
 }
 
 func fetchTavilyUsage(cmd *cobra.Command, cfg *config.Config, key string) (*tavilyUsageResponse, error) {
-	base := firstNonEmpty(
-		os.Getenv("SRCHQ_TAVILY_URL"),
-		cfg.Providers.Tavily.BaseURL,
-		"https://api.tavily.com",
-	)
+	base := firstNonEmpty(cfg.Providers.Tavily.BaseURL, "https://api.tavily.com")
 
 	req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, strings.TrimRight(base, "/")+"/usage", nil)
 	if err != nil {

@@ -12,7 +12,10 @@ import (
 func TestUsageKeylessNoNetwork(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
-	t.Setenv("SRCHQ_TAVILY_URL", "http://127.0.0.1:1") // must not be reached
+	writeConfig(t, `
+[providers.tavily]
+base_url = "http://127.0.0.1:1"
+`)
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"usage"}, &stdout, &stderr)
@@ -41,8 +44,11 @@ func TestUsageRendersBars(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("TAVILY_API_KEY", "tvly-test")
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
 	t.Setenv("EXA_API_KEY", "")
+	writeConfig(t, `
+[providers.tavily]
+base_url = "`+srv.URL+`"
+`)
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"usage"}, &stdout, &stderr)
@@ -74,7 +80,10 @@ func TestUsageUpstreamErrorExit4(t *testing.T) {
 	defer srv.Close()
 
 	t.Setenv("TAVILY_API_KEY", "bad")
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	writeConfig(t, `
+[providers.tavily]
+base_url = "`+srv.URL+`"
+`)
 	t.Setenv("EXA_API_KEY", "")
 
 	var stdout, stderr bytes.Buffer

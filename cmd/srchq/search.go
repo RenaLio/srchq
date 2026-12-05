@@ -316,11 +316,7 @@ func outFlag(cmd *cobra.Command) string {
 
 func newTavily(cfg *config.Config) *tavily.Provider {
 	p := tavily.New(keyOr(os.Getenv("TAVILY_API_KEY"), cfg.Providers.Tavily.Key))
-	p.BaseURL = firstNonEmpty(
-		os.Getenv("SRCHQ_TAVILY_URL"),
-		cfg.Providers.Tavily.BaseURL,
-		p.BaseURL,
-	)
+	p.BaseURL = firstNonEmpty(cfg.Providers.Tavily.BaseURL, p.BaseURL)
 	p.SearchDepth = cfg.Providers.Tavily.SearchDepth
 	p.ExtractDepth = cfg.Providers.Tavily.ExtractDepth
 	if cfg.Providers.Tavily.SupportsPDF != nil {
@@ -331,16 +327,8 @@ func newTavily(cfg *config.Config) *tavily.Provider {
 
 func newExa(cfg *config.Config) *exa.Provider {
 	p := exa.New(keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key))
-	p.BaseURL = firstNonEmpty(
-		os.Getenv("SRCHQ_EXA_URL"),
-		cfg.Providers.Exa.BaseURL,
-		p.BaseURL,
-	)
-	p.MCPURL = firstNonEmpty(
-		os.Getenv("SRCHQ_EXA_MCP_URL"),
-		cfg.Providers.Exa.MCPURL,
-		p.MCPURL,
-	)
+	p.BaseURL = firstNonEmpty(cfg.Providers.Exa.BaseURL, p.BaseURL)
+	p.MCPURL = firstNonEmpty(cfg.Providers.Exa.MCPURL, p.MCPURL)
 	if cfg.Providers.Exa.SupportsPDF != nil {
 		p.PDFSupport = *cfg.Providers.Exa.SupportsPDF
 	}
@@ -349,17 +337,13 @@ func newExa(cfg *config.Config) *exa.Provider {
 
 func newKeenable(cfg *config.Config) *keenable.Provider {
 	p := keenable.New(keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key))
-	p.BaseURL = firstNonEmpty(
-		os.Getenv("SRCHQ_KEENABLE_URL"),
-		cfg.Providers.Keenable.BaseURL,
-		p.BaseURL,
-	)
+	p.BaseURL = firstNonEmpty(cfg.Providers.Keenable.BaseURL, p.BaseURL)
 	return p
 }
 
 func newDeepSeek(cfg *config.Config) *deepseek.Provider {
 	p := deepseek.New(keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key))
-	if u := firstNonEmpty(os.Getenv("SRCHQ_DEEPSEEK_URL"), cfg.Providers.DeepSeek.BaseURL); u != "" {
+	if u := cfg.Providers.DeepSeek.BaseURL; u != "" {
 		p.BaseURL = u
 	}
 	return p

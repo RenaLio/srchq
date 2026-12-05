@@ -103,7 +103,7 @@
 #     默认：4（local provider 的抓取并发数）
 
 # 环境变量（优先级高于本文件）：
-#   TAVILY_API_KEY / EXA_API_KEY        覆盖上面对应的 key
-#   SRCHQ_TAVILY_URL / SRCHQ_EXA_URL    覆盖 REST 端点
-#   SRCHQ_EXA_MCP_URL                   覆盖 Exa MCP 端点
+#   TAVILY_API_KEY / EXA_API_KEY / KEENABLE_API_KEY / DEEPSEEK_API_KEY
+#                                       覆盖上面对应的 key
 #   SRCHQ_CONFIG                        覆盖本文件路径
+#   （端点 URL 无环境变量，一律走本文件的 base_url / mcp_url）

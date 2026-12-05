@@ -10,8 +10,6 @@ import (
 func TestStatusJSONProvidersAndNoSecret(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "tvly-super-secret")
 	t.Setenv("EXA_API_KEY", "")
-	t.Setenv("SRCHQ_TAVILY_URL", "")
-	t.Setenv("SRCHQ_EXA_URL", "")
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"status", "--json"}, &stdout, &stderr)
@@ -93,7 +91,6 @@ func TestStatusJSONProvidersAndNoSecret(t *testing.T) {
 func TestStatusTextNoSecretAndKeysFromConfig(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
-	t.Setenv("SRCHQ_TAVILY_URL", "")
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"status"}, &stdout, &stderr)

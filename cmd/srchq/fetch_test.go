@@ -19,17 +19,23 @@ import (
 
 func fetchMockTavily(t *testing.T, raw string) {
 	t.Helper()
+	srv := newTavilyMock(t, raw)
+	writeConfig(t, `
+[providers.tavily]
+base_url = "`+srv.URL+`"
+`+keylessOffline+exaOffline)
+	t.Setenv("TAVILY_API_KEY", "test-key")
+	t.Setenv("EXA_API_KEY", "")
+}
+
+func newTavilyMock(t *testing.T, raw string) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, raw)
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
-	t.Setenv("TAVILY_API_KEY", "test-key")
-	t.Setenv("EXA_API_KEY", "")
-	// Keep the keyless providers off the real network in tests.
-	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
-	t.Setenv("SRCHQ_KEENABLE_URL", "http://127.0.0.1:1")
+	return srv
 }
 
 func htmlServer(t *testing.T) *httptest.Server {
@@ -87,12 +93,15 @@ func TestFetchHybridFallsBackToLocal(t *testing.T) {
 }
 
 func TestFetchMaxTryFromConfig(t *testing.T) {
+	site := htmlServer(t)
+	srv := newTavilyMock(t, fmt.Sprintf(`{"failed_results":[{"url":%q,"error":"403"}]}`, site.URL))
 	writeConfig(t, `
 [engine]
 max_try_fetch_providers = 1
-`)
-	site := htmlServer(t)
-	fetchMockTavily(t, fmt.Sprintf(`{"failed_results":[{"url":%q,"error":"403"}]}`, site.URL))
+
+[providers.tavily]
+base_url = "`+srv.URL+`"
+`+keylessOffline)
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"fetch", site.URL, "--json"}, &stdout, &stderr)
@@ -161,9 +170,14 @@ func mcpMockServer(t *testing.T, raw string) *httptest.Server {
 func TestFetchExaKeylessViaMCP(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
-	t.Setenv("SRCHQ_TAVILY_URL", "http://127.0.0.1:1")
 	mcp := mcpMockServer(t, `{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"# Local-like\nURL: https://a.example\n\nexa mcp content"}]}}`)
-	t.Setenv("SRCHQ_EXA_MCP_URL", mcp.URL)
+	writeConfig(t, `
+[providers.exa]
+mcp_url = "`+mcp.URL+`"
+
+[providers.tavily]
+base_url = "http://127.0.0.1:1"
+`)
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"fetch", "https://a.example", "--json"}, &stdout, &stderr)
@@ -190,7 +204,10 @@ func TestFetchExaKeylessWholeBatchError(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
 	mcp := mcpMockServer(t, `{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Error fetching URL(s): https://a.example: not_found"}],"isError":true}}`)
-	t.Setenv("SRCHQ_EXA_MCP_URL", mcp.URL)
+	writeConfig(t, `
+[providers.exa]
+mcp_url = "`+mcp.URL+`"
+`)
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"fetch", "https://a.example", "-p", "exa", "--json"}, &stdout, &stderr)
@@ -216,7 +233,10 @@ func TestFetchKeylessTavilyFirst(t *testing.T) {
 		io.WriteString(w, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
 	}))
 	defer srv.Close()
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	writeConfig(t, `
+[providers.tavily]
+base_url = "`+srv.URL+`"
+`+keylessOffline)
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
 
@@ -354,13 +374,10 @@ func TestFetchRejectsBadInput(t *testing.T) {
 }
 
 func TestFetchExtractDepthFromConfig(t *testing.T) {
-	writeConfig(t, `
-[providers.tavily]
-key = "tvly-file"
-extract_depth = "advanced"
-`)
 	var gotAuth string
 	var gotBody map[string]any
+	t.Setenv("TAVILY_API_KEY", "")
+	t.Setenv("EXA_API_KEY", "")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
 		raw, _ := io.ReadAll(r.Body)
@@ -369,9 +386,12 @@ extract_depth = "advanced"
 		io.WriteString(w, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
 	}))
 	defer srv.Close()
-	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
-	t.Setenv("TAVILY_API_KEY", "")
-	t.Setenv("EXA_API_KEY", "")
+	writeConfig(t, `
+[providers.tavily]
+key = "tvly-file"
+extract_depth = "advanced"
+base_url = "`+srv.URL+`"
+`+keylessOffline)
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"fetch", "https://a.example", "--json"}, &stdout, &stderr)
@@ -394,11 +414,14 @@ extract_depth = "advanced"
 }
 
 func TestSearchAggregateCountIsExact(t *testing.T) {
+	srv := newTavilyMock(t, `{"results":[{"url":"https://a.example","content":"x"}]}`)
 	writeConfig(t, `
 [defaults]
 search_order = ["tavily", "exa"]
-`)
-	fetchMockTavily(t, `{"results":[{"url":"https://a.example","content":"x"}]}`)
+
+[providers.tavily]
+base_url = "`+srv.URL+`"
+`+keylessOffline)
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"search", "q", "--aggregate", "1", "--json"}, &stdout, &stderr)
