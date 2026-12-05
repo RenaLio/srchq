@@ -1,13 +1,10 @@
-package engine
+package search
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"time"
-
-	"srchq/internal/provider"
-	"srchq/internal/types"
 )
 
 var (
@@ -18,15 +15,15 @@ var (
 const perProviderTimeout = 15 * time.Second
 
 type Engine struct {
-	providers []provider.Provider
+	providers []Provider
 }
 
-func New(providers []provider.Provider) *Engine {
+func New(providers []Provider) *Engine {
 	return &Engine{providers: providers}
 }
 
-func (e *Engine) Search(ctx context.Context, req types.Request, mode, only string, order []string) (types.Response, error) {
-	resp := types.Response{Query: req.Query, Mode: mode}
+func (e *Engine) Search(ctx context.Context, req Request, mode, only string, order []string) (Response, error) {
+	resp := Response{Query: req.Query, Mode: mode}
 
 	providers := e.providers
 	if only != "" {
@@ -34,7 +31,7 @@ func (e *Engine) Search(ctx context.Context, req types.Request, mode, only strin
 		if p == nil {
 			return resp, fmt.Errorf("unknown provider %q", only)
 		}
-		providers = []provider.Provider{p}
+		providers = []Provider{p}
 	} else if len(order) > 0 {
 		providers = nil
 		for _, name := range order {
@@ -61,7 +58,7 @@ func (e *Engine) Search(ctx context.Context, req types.Request, mode, only strin
 	attempted := 0
 	for i, p := range providers {
 		if !p.Configured() {
-			resp.Providers = append(resp.Providers, types.ProviderRun{
+			resp.Providers = append(resp.Providers, ProviderRun{
 				Name:  p.Name(),
 				Error: "not configured",
 			})
@@ -76,7 +73,7 @@ func (e *Engine) Search(ctx context.Context, req types.Request, mode, only strin
 				if !rest.Configured() {
 					reason = "not configured"
 				}
-				resp.Providers = append(resp.Providers, types.ProviderRun{
+				resp.Providers = append(resp.Providers, ProviderRun{
 					Name:  rest.Name(),
 					Error: reason,
 				})
@@ -91,7 +88,7 @@ func (e *Engine) Search(ctx context.Context, req types.Request, mode, only strin
 	return resp, ErrAllFailed
 }
 
-func (e *Engine) find(name string) provider.Provider {
+func (e *Engine) find(name string) Provider {
 	for _, p := range e.providers {
 		if p.Name() == name {
 			return p
@@ -100,8 +97,8 @@ func (e *Engine) find(name string) provider.Provider {
 	return nil
 }
 
-func (e *Engine) attempt(ctx context.Context, p provider.Provider, req types.Request) types.ProviderRun {
-	run := types.ProviderRun{Name: p.Name()}
+func (e *Engine) attempt(ctx context.Context, p Provider, req Request) ProviderRun {
+	run := ProviderRun{Name: p.Name()}
 	if !p.Configured() {
 		run.Error = "not configured"
 		return run

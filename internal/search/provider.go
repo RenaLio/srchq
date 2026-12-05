@@ -1,18 +1,16 @@
-package provider
+package search
 
 import (
 	"context"
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"srchq/internal/types"
 )
 
 type Provider interface {
 	Name() string
 	Configured() bool
-	Search(context.Context, types.Request) ([]types.Result, error)
+	Search(context.Context, Request) ([]Result, error)
 }
 
 func NormalizeDate(s string) string {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"srchq/internal/types"
+	"srchq/internal/search"
 )
 
 func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
@@ -32,7 +32,7 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	p := New("test-key")
 	p.BaseURL = srv.URL
 
-	results, err := p.Search(context.Background(), types.Request{Query: "hono routing", Limit: 5})
+	results, err := p.Search(context.Background(), search.Request{Query: "hono routing", Limit: 5})
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestSearchReportsHTTPError(t *testing.T) {
 	p := New("test-key")
 	p.BaseURL = srv.URL
 
-	_, err := p.Search(context.Background(), types.Request{Query: "q", Limit: 1})
+	_, err := p.Search(context.Background(), search.Request{Query: "q", Limit: 1})
 	if err == nil || !strings.Contains(err.Error(), "429") {
 		t.Fatalf("err = %v, want HTTP 429", err)
 	}
@@ -87,7 +87,7 @@ func TestSearchRequiresKey(t *testing.T) {
 	if p.Configured() {
 		t.Fatal("provider with empty key must not be configured")
 	}
-	_, err := p.Search(context.Background(), types.Request{Query: "q", Limit: 1})
+	_, err := p.Search(context.Background(), search.Request{Query: "q", Limit: 1})
 	if err == nil || !strings.Contains(err.Error(), "TAVILY_API_KEY") {
 		t.Fatalf("err = %v, want missing key error", err)
 	}

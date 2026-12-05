@@ -8,11 +8,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"srchq/internal/search"
 	"strings"
 	"time"
-
-	"srchq/internal/provider"
-	"srchq/internal/types"
 )
 
 const DefaultBaseURL = "https://api.exa.ai"
@@ -55,7 +54,7 @@ type searchResponse struct {
 	} `json:"results"`
 }
 
-func (p *Provider) Search(ctx context.Context, req types.Request) ([]types.Result, error) {
+func (p *Provider) Search(ctx context.Context, req search.Request) ([]search.Result, error) {
 	if !p.Configured() {
 		return nil, errors.New("EXA_API_KEY is not set")
 	}
@@ -97,17 +96,17 @@ func (p *Provider) Search(ctx context.Context, req types.Request) ([]types.Resul
 		return nil, fmt.Errorf("exa: decode response: %w", err)
 	}
 
-	out := make([]types.Result, 0, len(parsed.Results))
+	out := make([]search.Result, 0, len(parsed.Results))
 	for _, r := range parsed.Results {
 		snippet := strings.Join(r.Highlights, " ")
 		if strings.TrimSpace(snippet) == "" {
 			snippet = r.Text
 		}
-		out = append(out, types.Result{
+		out = append(out, search.Result{
 			Title:   r.Title,
 			URL:     r.URL,
-			Snippet: provider.Truncate(strings.TrimSpace(snippet), 4000),
-			Date:    provider.NormalizeDate(r.PublishedDate),
+			Snippet: search.Truncate(strings.TrimSpace(snippet), 4000),
+			Date:    search.NormalizeDate(r.PublishedDate),
 			Score:   r.Score,
 		})
 	}

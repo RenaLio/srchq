@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"srchq/internal/fetch"
-	"srchq/internal/types"
+	"srchq/internal/search"
 )
 
 func fetchMockTavily(t *testing.T, raw string) {
@@ -369,7 +369,7 @@ func TestSearchOutputSavesToFile(t *testing.T) {
 		t.Errorf("stdout = %q, want %q", stdout.String(), want)
 	}
 
-	var resp types.Response
+	var resp search.Response
 	data, _ := os.ReadFile(out)
 	if err := json.Unmarshal(data, &resp); err != nil {
 		t.Fatalf("file is not valid JSON: %v", err)

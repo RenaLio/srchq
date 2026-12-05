@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"srchq/internal/types"
+	"srchq/internal/search"
 )
 
 func writeFile(path string, write func(io.Writer) error) error {
@@ -27,19 +27,19 @@ func writeFile(path string, write func(io.Writer) error) error {
 }
 
 // JSONFile writes the JSON payload to path, creating parent directories.
-func JSONFile(path string, resp types.Response) error {
+func JSONFile(path string, resp search.Response) error {
 	return writeFile(path, func(w io.Writer) error { return JSON(w, resp) })
 }
 
 // TextFile writes the text rendering to path.
-func TextFile(path string, resp types.Response, explain bool) error {
+func TextFile(path string, resp search.Response, explain bool) error {
 	return writeFile(path, func(w io.Writer) error {
 		Text(w, resp, explain)
 		return nil
 	})
 }
 
-func JSON(w io.Writer, resp types.Response) error {
+func JSON(w io.Writer, resp search.Response) error {
 	if err := json.MarshalWrite(w, resp, jsontext.WithIndent("  ")); err != nil {
 		return err
 	}
@@ -47,8 +47,8 @@ func JSON(w io.Writer, resp types.Response) error {
 	return err
 }
 
-func Text(w io.Writer, resp types.Response, explain bool) {
-	var chosen *types.ProviderRun
+func Text(w io.Writer, resp search.Response, explain bool) {
+	var chosen *search.ProviderRun
 	for i := range resp.Providers {
 		if resp.Providers[i].OK {
 			chosen = &resp.Providers[i]

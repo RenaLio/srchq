@@ -1,4 +1,4 @@
-package types
+package search
 
 type Request struct {
 	Query string

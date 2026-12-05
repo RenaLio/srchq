@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"srchq/internal/types"
+	"srchq/internal/search"
 )
 
 func mockTavily(t *testing.T) *httptest.Server {
@@ -34,7 +34,7 @@ func TestRunEndToEndJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
 	}
 
-	var resp types.Response
+	var resp search.Response
 	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
 		t.Fatalf("decode output: %v\n%s", err, stdout.String())
 	}

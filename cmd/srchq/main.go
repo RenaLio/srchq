@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"srchq/internal/engine"
+	"srchq/internal/search"
 )
 
 const version = "0.0.1"
@@ -47,9 +47,9 @@ func execute(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		switch {
-		case errors.Is(err, engine.ErrNotConfigured):
+		case errors.Is(err, search.ErrNotConfigured):
 			return 5
-		case errors.Is(err, engine.ErrAllFailed):
+		case errors.Is(err, search.ErrAllFailed):
 			return 3
 		default:
 			return 2

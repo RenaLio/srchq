@@ -1,25 +1,22 @@
-package engine
+package search
 
 import (
 	"context"
 	"errors"
 	"testing"
-
-	"srchq/internal/provider"
-	"srchq/internal/types"
 )
 
 type fakeProvider struct {
 	name       string
 	configured bool
 	fail       bool
-	results    []types.Result
+	results    []Result
 	calls      int
 }
 
 func (f *fakeProvider) Name() string     { return f.name }
 func (f *fakeProvider) Configured() bool { return f.configured }
-func (f *fakeProvider) Search(ctx context.Context, req types.Request) ([]types.Result, error) {
+func (f *fakeProvider) Search(ctx context.Context, req Request) ([]Result, error) {
 	f.calls++
 	if f.fail {
 		return nil, errors.New("boom")
@@ -27,16 +24,16 @@ func (f *fakeProvider) Search(ctx context.Context, req types.Request) ([]types.R
 	return f.results, nil
 }
 
-func providers(ps ...provider.Provider) []provider.Provider {
+func providers(ps ...Provider) []Provider {
 	return ps
 }
 
 func TestOrderFallsBackToSecondProvider(t *testing.T) {
 	first := &fakeProvider{name: "tavily", configured: true, fail: true}
-	second := &fakeProvider{name: "exa", configured: true, results: []types.Result{{Title: "ok", URL: "https://example.com"}}}
+	second := &fakeProvider{name: "exa", configured: true, results: []Result{{Title: "ok", URL: "https://example.com"}}}
 	eng := New(providers(first, second))
 
-	resp, err := eng.Search(context.Background(), types.Request{Query: "q", Limit: 5}, "order", "", nil)
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "order", "", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -53,10 +50,10 @@ func TestOrderFallsBackToSecondProvider(t *testing.T) {
 
 func TestOrderSkipsUnconfiguredProvider(t *testing.T) {
 	first := &fakeProvider{name: "tavily", configured: false}
-	second := &fakeProvider{name: "exa", configured: true, results: []types.Result{{Title: "ok"}}}
+	second := &fakeProvider{name: "exa", configured: true, results: []Result{{Title: "ok"}}}
 	eng := New(providers(first, second))
 
-	resp, err := eng.Search(context.Background(), types.Request{Query: "q", Limit: 5}, "order", "", nil)
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "order", "", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -69,11 +66,11 @@ func TestOrderSkipsUnconfiguredProvider(t *testing.T) {
 }
 
 func TestOrderMarksRemainingProvidersNotAttempted(t *testing.T) {
-	first := &fakeProvider{name: "tavily", configured: true, results: []types.Result{{Title: "ok"}}}
+	first := &fakeProvider{name: "tavily", configured: true, results: []Result{{Title: "ok"}}}
 	second := &fakeProvider{name: "exa", configured: true}
 	eng := New(providers(first, second))
 
-	resp, err := eng.Search(context.Background(), types.Request{Query: "q", Limit: 5}, "order", "", nil)
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "order", "", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -94,7 +91,7 @@ func TestAllUnconfigured(t *testing.T) {
 		&fakeProvider{name: "exa"},
 	))
 
-	_, err := eng.Search(context.Background(), types.Request{Query: "q", Limit: 5}, "order", "", nil)
+	_, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "order", "", nil)
 	if !errors.Is(err, ErrNotConfigured) {
 		t.Fatalf("err = %v, want ErrNotConfigured", err)
 	}
@@ -106,7 +103,7 @@ func TestAllFailed(t *testing.T) {
 		&fakeProvider{name: "exa", configured: true, fail: true},
 	))
 
-	_, err := eng.Search(context.Background(), types.Request{Query: "q", Limit: 5}, "order", "", nil)
+	_, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "order", "", nil)
 	if !errors.Is(err, ErrAllFailed) {
 		t.Fatalf("err = %v, want ErrAllFailed", err)
 	}
@@ -114,11 +111,11 @@ func TestAllFailed(t *testing.T) {
 
 func TestSingleMode(t *testing.T) {
 	eng := New(providers(
-		&fakeProvider{name: "tavily", configured: true, results: []types.Result{{Title: "ok"}}},
-		&fakeProvider{name: "exa", configured: true, results: []types.Result{{Title: "ok2"}}},
+		&fakeProvider{name: "tavily", configured: true, results: []Result{{Title: "ok"}}},
+		&fakeProvider{name: "exa", configured: true, results: []Result{{Title: "ok2"}}},
 	))
 
-	resp, err := eng.Search(context.Background(), types.Request{Query: "q", Limit: 5}, "single", "exa", nil)
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "single", "exa", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

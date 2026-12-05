@@ -11,12 +11,10 @@ import (
 	"github.com/spf13/cobra"
 
 	"srchq/internal/config"
-	"srchq/internal/engine"
 	"srchq/internal/output"
-	"srchq/internal/provider"
-	"srchq/internal/provider/exa"
-	"srchq/internal/provider/tavily"
-	"srchq/internal/types"
+	"srchq/internal/search"
+	searchexa "srchq/internal/search/exa"
+	searchtavily "srchq/internal/search/tavily"
 )
 
 func newSearchCmd() *cobra.Command {
@@ -86,7 +84,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		return fmt.Errorf("unknown provider %q (want tavily or exa)", providerName)
 	}
 
-	eng := engine.New([]provider.Provider{newTavily(cfg), newExa(cfg)})
+	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg)})
 	mode := "order"
 	if providerName != "" {
 		mode = "single"
@@ -99,7 +97,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
 	defer cancel()
 
-	searchResp, serr := eng.Search(ctx, types.Request{Query: query, Limit: limit}, mode, providerName, cfg.Defaults.SearchOrder)
+	searchResp, serr := eng.Search(ctx, search.Request{Query: query, Limit: limit}, mode, providerName, cfg.Defaults.SearchOrder)
 
 	payloadJSON := asJSON || strings.EqualFold(filepath.Ext(outPath), ".json")
 
@@ -119,7 +117,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 	return serr
 }
 
-func writeSearchFile(path string, resp types.Response, asJSON, explain bool) error {
+func writeSearchFile(path string, resp search.Response, asJSON, explain bool) error {
 	if asJSON {
 		return output.JSONFile(path, resp)
 	}
@@ -132,8 +130,8 @@ func outFlag(cmd *cobra.Command) string {
 	return v
 }
 
-func newTavily(cfg *config.Config) *tavily.Provider {
-	p := tavily.New(keyOr(os.Getenv("TAVILY_API_KEY"), cfg.Providers.Tavily.Key))
+func newTavily(cfg *config.Config) *searchtavily.Provider {
+	p := searchtavily.New(keyOr(os.Getenv("TAVILY_API_KEY"), cfg.Providers.Tavily.Key))
 	p.BaseURL = firstNonEmpty(
 		os.Getenv("SRCHQ_TAVILY_URL"),
 		cfg.Providers.Tavily.BaseURL,
@@ -143,8 +141,8 @@ func newTavily(cfg *config.Config) *tavily.Provider {
 	return p
 }
 
-func newExa(cfg *config.Config) *exa.Provider {
-	p := exa.New(keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key))
+func newExa(cfg *config.Config) *searchexa.Provider {
+	p := searchexa.New(keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key))
 	p.BaseURL = firstNonEmpty(
 		os.Getenv("SRCHQ_EXA_URL"),
 		cfg.Providers.Exa.BaseURL,

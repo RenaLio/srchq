@@ -6,10 +6,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+
+	"srchq/internal/search"
 	"strings"
 	"testing"
-
-	"srchq/internal/types"
 )
 
 func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
@@ -31,7 +31,7 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	p := New("test-key")
 	p.BaseURL = srv.URL
 
-	results, err := p.Search(context.Background(), types.Request{Query: "hono", Limit: 5})
+	results, err := p.Search(context.Background(), search.Request{Query: "hono", Limit: 5})
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestSearchReportsHTTPError(t *testing.T) {
 	p := New("bad-key")
 	p.BaseURL = srv.URL
 
-	_, err := p.Search(context.Background(), types.Request{Query: "q", Limit: 1})
+	_, err := p.Search(context.Background(), search.Request{Query: "q", Limit: 1})
 	if err == nil || !strings.Contains(err.Error(), "401") {
 		t.Fatalf("err = %v, want HTTP 401", err)
 	}

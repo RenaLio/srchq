@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"srchq/internal/fetch"
-	"srchq/internal/types"
+	"srchq/internal/search"
 )
 
 func writeConfig(t *testing.T, content string) {
@@ -71,7 +71,7 @@ search_order = ["exa", "tavily"]
 	if code != 0 {
 		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
 	}
-	var resp types.Response
+	var resp search.Response
 	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
