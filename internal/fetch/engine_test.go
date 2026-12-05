@@ -8,16 +8,20 @@ import (
 )
 
 type fakeProvider struct {
-	name       string
-	configured bool
-	pages      []Page
-	err        error
-	calls      int
-	gotURLs    []string
+	name        string
+	configured  bool
+	pages       []Page
+	err         error
+	calls       int
+	gotURLs     []string
+	supportsPDF bool
 }
 
 func (f *fakeProvider) Name() string     { return f.name }
 func (f *fakeProvider) Configured() bool { return f.configured }
+func (f *fakeProvider) SupportsPDF() bool {
+	return f.supportsPDF
+}
 func (f *fakeProvider) Fetch(ctx context.Context, urls []string, maxChars int) ([]Page, error) {
 	f.calls++
 	f.gotURLs = append(f.gotURLs, urls...)
@@ -217,6 +221,102 @@ func TestFetchUnknownProvider(t *testing.T) {
 	)
 	if err == nil || !strings.Contains(err.Error(), "unknown provider") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestPDFRoutesToCapableProvider(t *testing.T) {
+	pdfURL := "https://x/doc.pdf"
+	tav := &fakeProvider{name: "tavily", configured: true, supportsPDF: false,
+		pages: []Page{{URL: pdfURL, OK: true, Content: "binary garbage"}}}
+	exa := &fakeProvider{name: "exa", configured: true, supportsPDF: true,
+		pages: []Page{{URL: pdfURL, OK: true, Content: "pdf text"}}}
+
+	resp, err := New(providers(tav, exa)).Fetch(context.Background(), []string{pdfURL}, 0, nil, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if tav.calls != 0 {
+		t.Errorf("non-capable provider was called %d times for a PDF URL, want 0", tav.calls)
+	}
+	if exa.calls != 1 {
+		t.Errorf("capable provider calls = %d, want 1", exa.calls)
+	}
+	if !resp.Pages[0].Page.OK || resp.Pages[0].Page.Content != "pdf text" || resp.Pages[0].Source != "exa" {
+		t.Fatalf("page = %+v, want ok pdf text from exa", resp.Pages[0])
+	}
+}
+
+func TestPDFNoCapableProviderFailsFast(t *testing.T) {
+	a := &fakeProvider{name: "a", configured: true, supportsPDF: false,
+		pages: []Page{{URL: "https://x/doc.pdf", OK: true, Content: "garbage"}}}
+	b := &fakeProvider{name: "b", configured: true, supportsPDF: false,
+		pages: []Page{{URL: "https://x/doc.pdf", OK: true, Content: "garbage"}}}
+
+	resp, err := New(providers(a, b)).Fetch(context.Background(), []string{"https://x/doc.pdf"}, 0, nil, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if a.calls != 0 || b.calls != 0 {
+		t.Errorf("providers were called for an unhandleable PDF: %d/%d, want 0/0", a.calls, b.calls)
+	}
+	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != pdfUnsupported {
+		t.Fatalf("page = %+v, want %q", resp.Pages[0].Page, pdfUnsupported)
+	}
+}
+
+func TestPDFMagicGarbageFallsBack(t *testing.T) {
+	pdfURL := "https://x/no-suffix-pdf"
+	first := &fakeProvider{name: "a", configured: true, supportsPDF: true,
+		pages: []Page{{URL: pdfURL, OK: true, Content: "%PDF-1.4 binary junk"}}}
+	second := &fakeProvider{name: "b", configured: true, supportsPDF: true,
+		pages: []Page{{URL: pdfURL, OK: true, Content: "good text"}}}
+
+	resp, err := New(providers(first, second)).Fetch(context.Background(), []string{pdfURL}, 0, nil, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if first.calls != 1 || second.calls != 1 {
+		t.Fatalf("calls = %d/%d, want 1/1", first.calls, second.calls)
+	}
+	if !resp.Pages[0].Page.OK || resp.Pages[0].Page.Content != "good text" {
+		t.Fatalf("page = %+v, want fallback to good text", resp.Pages[0])
+	}
+}
+
+func TestMixedPDFAndHTMLSplit(t *testing.T) {
+	pdfURL := "https://x/doc.pdf"
+	a := &fakeProvider{name: "a", configured: true, supportsPDF: false,
+		pages: []Page{{URL: "u1", OK: true, Content: "html ok"}}}
+	b := &fakeProvider{name: "b", configured: true, supportsPDF: true,
+		pages: []Page{{URL: pdfURL, OK: true, Content: "pdf text"}}}
+
+	resp, err := New(providers(a, b)).Fetch(context.Background(), []string{"u1", pdfURL}, 0, nil, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !resp.Pages[0].Page.OK || resp.Pages[0].Source != "a" {
+		t.Errorf("html page = %+v, want from a", resp.Pages[0])
+	}
+	if !resp.Pages[1].Page.OK || resp.Pages[1].Source != "b" {
+		t.Errorf("pdf page = %+v, want from b", resp.Pages[1])
+	}
+	if len(a.gotURLs) != 1 || a.gotURLs[0] != "u1" {
+		t.Errorf("a got URLs %v, want only u1", a.gotURLs)
+	}
+}
+
+func TestFetchOnlyRejectsPDFWithoutCapability(t *testing.T) {
+	a := &fakeProvider{name: "a", configured: true, supportsPDF: false}
+
+	resp, err := New(providers(a)).Fetch(context.Background(), []string{"https://x/doc.pdf"}, 0, nil, "a", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if a.calls != 0 {
+		t.Errorf("provider calls = %d, want 0", a.calls)
+	}
+	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != pdfUnsupported {
+		t.Fatalf("page = %+v, want %q", resp.Pages[0].Page, pdfUnsupported)
 	}
 }
 

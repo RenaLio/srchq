@@ -73,6 +73,9 @@ func UserAgentFor(name string) string {
 func (p *Provider) Name() string     { return "local" }
 func (p *Provider) Configured() bool { return true }
 
+// The content-type whitelist rejects application/pdf before any download.
+func (p *Provider) SupportsPDF() bool { return false }
+
 func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fetch.Page, error) {
 	pages := make([]fetch.Page, len(urls))
 	workers := p.Concurrency

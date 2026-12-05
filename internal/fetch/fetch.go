@@ -42,6 +42,9 @@ type Response struct {
 type Provider interface {
 	Name() string
 	Configured() bool
+	// SupportsPDF declares whether this provider extracts text from PDF
+	// URLs reliably. The engine routes PDF links accordingly.
+	SupportsPDF() bool
 	Fetch(context.Context, []string, int) ([]Page, error)
 }
 

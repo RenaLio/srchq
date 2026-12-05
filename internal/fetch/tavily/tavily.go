@@ -49,6 +49,10 @@ func New(apiKey string) *Provider {
 
 func (p *Provider) Name() string { return "tavily" }
 
+// Tavily's extract endpoint answers PDF URLs with binary garbage marked as
+// success (observed upstream), so PDFs must not be routed here.
+func (p *Provider) SupportsPDF() bool { return false }
+
 // depth returns the effective extract depth, falling back to the preset
 // when the field is left empty.
 func (p *Provider) depth() string {

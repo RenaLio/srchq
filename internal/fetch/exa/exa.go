@@ -44,6 +44,10 @@ func New(apiKey string) *Provider {
 
 func (p *Provider) Name() string { return "exa" }
 
+// Both the keyed REST /contents path and the keyless MCP web_fetch_exa tool
+// extract text from PDFs reliably.
+func (p *Provider) SupportsPDF() bool { return true }
+
 // REST requires an API key, but the hosted MCP server works keyless with
 // rate limits, so the provider is always usable.
 func (p *Provider) Configured() bool { return true }
