@@ -66,17 +66,18 @@ func (p *Provider) FilterSupport() map[string]bool {
 }
 
 type searchRequest struct {
-	Query                string   `json:"query"`
-	MaxResults           int      `json:"max_results"`
-	IncludePublishedDate bool     `json:"include_published_date"`
-	IncludeFavicon       bool     `json:"include_favicon"`
-	SearchDepth          string   `json:"search_depth,omitempty"`
-	Language             string   `json:"language,omitempty"`
-	FilterByLanguage     bool     `json:"filter_by_language,omitempty"`
-	StartDate            string   `json:"start_date,omitempty"`
-	EndDate              string   `json:"end_date,omitempty"`
-	IncludeDomains       []string `json:"include_domains,omitempty"`
-	ExcludeDomains       []string `json:"exclude_domains,omitempty"`
+	Query                 string   `json:"query"`
+	MaxResults            int      `json:"max_results"`
+	IncludePublishedDate  bool     `json:"include_published_date"`
+	IncludeFavicon        bool     `json:"include_favicon"`
+	SearchDepth           string   `json:"search_depth,omitempty"`
+	Language              string   `json:"language,omitempty"`
+	FilterByLanguage      bool     `json:"filter_by_language,omitempty"`
+	StartDate             string   `json:"start_date,omitempty"`
+	EndDate               string   `json:"end_date,omitempty"`
+	FilterByPublishedDate bool     `json:"filter_by_published_date,omitempty"`
+	IncludeDomains        []string `json:"include_domains,omitempty"`
+	ExcludeDomains        []string `json:"exclude_domains,omitempty"`
 }
 
 type searchResponse struct {
@@ -107,6 +108,12 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 	}
 	if req.Before != "" {
 		sr.EndDate = req.Before
+	}
+	// Without this flag Tavily keeps results that carry no detectable
+	// publish date, which would leak undated pages through an explicit
+	// date window; the caller asked for the window, so filter strictly.
+	if req.After != "" || req.Before != "" {
+		sr.FilterByPublishedDate = true
 	}
 	if len(req.Sites) > 0 {
 		sr.IncludeDomains = req.Sites

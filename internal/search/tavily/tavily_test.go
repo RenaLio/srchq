@@ -76,6 +76,62 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	}
 }
 
+func TestSearchDateWindowFiltersStrictly(t *testing.T) {
+	var gotBody map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(raw, &gotBody); err != nil {
+			t.Errorf("decode request body: %v", err)
+		}
+		io.WriteString(w, `{"results":[]}`)
+	}))
+	defer srv.Close()
+
+	p := New("test-key")
+	p.BaseURL = srv.URL
+
+	if _, err := p.Search(context.Background(), search.Request{Query: "q", Limit: 1, After: "2024-01-01", Before: "2025-06-30"}); err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	if gotBody["start_date"] != "2024-01-01" {
+		t.Errorf("start_date = %v, want 2024-01-01", gotBody["start_date"])
+	}
+	if gotBody["end_date"] != "2025-06-30" {
+		t.Errorf("end_date = %v, want 2025-06-30", gotBody["end_date"])
+	}
+	// An explicit window must not leak undated results.
+	if gotBody["filter_by_published_date"] != true {
+		t.Errorf("filter_by_published_date = %v, want true", gotBody["filter_by_published_date"])
+	}
+}
+
+func TestSearchLanguageFilterIsStrict(t *testing.T) {
+	var gotBody map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(raw, &gotBody); err != nil {
+			t.Errorf("decode request body: %v", err)
+		}
+		io.WriteString(w, `{"results":[]}`)
+	}))
+	defer srv.Close()
+
+	p := New("test-key")
+	p.BaseURL = srv.URL
+
+	if _, err := p.Search(context.Background(), search.Request{Query: "q", Limit: 1, Lang: "zh-cn"}); err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	if gotBody["language"] != "zh-cn" {
+		t.Errorf("language = %v, want zh-cn", gotBody["language"])
+	}
+	if gotBody["filter_by_language"] != true {
+		t.Errorf("filter_by_language = %v, want true", gotBody["filter_by_language"])
+	}
+}
+
 func TestSearchReportsHTTPError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
