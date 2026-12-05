@@ -34,6 +34,23 @@ func New(apiKey string) *Provider {
 func (p *Provider) Name() string     { return "exa" }
 func (p *Provider) Configured() bool { return strings.TrimSpace(p.APIKey) != "" }
 
+// The spec requires ISO 8601 date-time for published-date filters; the CLI
+// works with date-only strings, so widen the end of the window to cover the
+// whole last day.
+func dayStart(s string) string {
+	if len(s) == 10 {
+		return s + "T00:00:00Z"
+	}
+	return s
+}
+
+func dayEnd(s string) string {
+	if len(s) == 10 {
+		return s + "T23:59:59Z"
+	}
+	return s
+}
+
 // Exa has no language capability; dates and domains are native parameters.
 func (p *Provider) FilterSupport() map[string]bool {
 	return map[string]bool{
@@ -53,8 +70,14 @@ type searchRequest struct {
 }
 
 type contents struct {
-	Highlights bool `json:"highlights"`
-	Summary    bool `json:"summary"`
+	Highlights bool           `json:"highlights"`
+	Summary    *summaryParams `json:"summary"`
+}
+
+// summaryParams mirrors the spec's contents.summary object; an empty value
+// requests the default LLM summary. The field is an object, not a boolean.
+type summaryParams struct {
+	Query string `json:"query,omitempty"`
 }
 
 type searchResponse struct {
@@ -77,7 +100,7 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 	sr := searchRequest{
 		Query:      req.Query,
 		NumResults: req.Limit,
-		Contents:   contents{Highlights: true, Summary: true},
+		Contents:   contents{Highlights: true, Summary: &summaryParams{}},
 	}
 	if len(req.Sites) > 0 {
 		sr.IncludeDomains = req.Sites
@@ -86,10 +109,10 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 		sr.ExcludeDomains = req.ExcludeSites
 	}
 	if req.After != "" {
-		sr.StartPublishedDate = req.After
+		sr.StartPublishedDate = dayStart(req.After)
 	}
 	if req.Before != "" {
-		sr.EndPublishedDate = req.Before
+		sr.EndPublishedDate = dayEnd(req.Before)
 	}
 
 	body, err := json.Marshal(sr)

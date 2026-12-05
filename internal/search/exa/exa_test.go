@@ -49,8 +49,12 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	if !ok || contents["highlights"] != true {
 		t.Errorf("contents = %v, want highlights=true", gotBody["contents"])
 	}
-	if !ok || contents["summary"] != true {
-		t.Errorf("contents = %v, want summary=true", gotBody["contents"])
+	if !ok {
+		t.Fatalf("contents missing")
+	}
+	summary, ok := contents["summary"].(map[string]any)
+	if !ok || len(summary) != 0 {
+		t.Errorf("contents.summary = %v, want an empty object (default summary)", contents["summary"])
 	}
 	if len(results) != 1 {
 		t.Fatalf("results = %d, want 1", len(results))
@@ -64,6 +68,33 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	}
 	if got.Date != "2026-11-30T12:00:00Z" {
 		t.Errorf("date = %q, want 2026-11-30T12:00:00Z", got.Date)
+	}
+}
+
+func TestSearchDateWindowCoversWholeDays(t *testing.T) {
+	var gotBody map[string]any
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(raw, &gotBody); err != nil {
+			t.Errorf("decode request body: %v", err)
+		}
+		io.WriteString(w, `{"results":[]}`)
+	}))
+	defer srv.Close()
+
+	p := New("test-key")
+	p.BaseURL = srv.URL
+
+	if _, err := p.Search(context.Background(), search.Request{Query: "q", Limit: 1, After: "2024-01-01", Before: "2025-06-30"}); err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	// The spec requires ISO 8601 date-time; the window must cover the whole end day.
+	if gotBody["startPublishedDate"] != "2024-01-01T00:00:00Z" {
+		t.Errorf("startPublishedDate = %v", gotBody["startPublishedDate"])
+	}
+	if gotBody["endPublishedDate"] != "2025-06-30T23:59:59Z" {
+		t.Errorf("endPublishedDate = %v", gotBody["endPublishedDate"])
 	}
 }
 
