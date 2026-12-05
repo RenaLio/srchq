@@ -119,6 +119,7 @@ func TestSearchKeylessMCP(t *testing.T) {
 		Query: "hono", Limit: 5,
 		After: "2024-01-01", Before: "2025-06-30",
 		Sites: []string{"hono.dev"}, ExcludeSites: []string{"example.com"},
+		Raw: true,
 	}
 	out, err := p.Search(context.Background(), req)
 	if err != nil {
@@ -162,6 +163,12 @@ func TestSearchKeylessMCP(t *testing.T) {
 	}
 	if out.Results[1].Title != "no url here" {
 		t.Errorf("URL-less entry should still map: %+v", out.Results[1])
+	}
+	if len(out.Raw) != 2 {
+		t.Fatalf("raw = %d entries, want 2", len(out.Raw))
+	}
+	if !strings.Contains(string(out.Raw[0]), `"highlights"`) {
+		t.Errorf("raw[0] = %s, want the provider-native result JSON", out.Raw[0])
 	}
 }
 

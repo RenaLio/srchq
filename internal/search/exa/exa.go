@@ -227,6 +227,11 @@ func (p *Provider) searchMCP(ctx context.Context, req search.Request) (search.Se
 		return search.SearchOutput{}, err
 	}
 
+	var probe struct {
+		Results []jsontext.Value `json:"results"`
+	}
+	_ = json.Unmarshal([]byte(text), &probe)
+
 	var parsed mcpSearchResponse
 	if err := json.Unmarshal([]byte(text), &parsed); err != nil {
 		return search.SearchOutput{}, fmt.Errorf("exa mcp: decode response: %w", err)
@@ -251,7 +256,11 @@ func (p *Provider) searchMCP(ctx context.Context, req search.Request) (search.Se
 		msg := search.Truncate(strings.TrimSpace(text), 200)
 		return search.SearchOutput{}, fmt.Errorf("exa mcp: no results parsed: %s", msg)
 	}
-	return search.SearchOutput{Results: out, Tier: tierKeyless}, nil
+	rawOut := probe.Results
+	if !req.Raw {
+		rawOut = nil
+	}
+	return search.SearchOutput{Results: out, Raw: rawOut, Tier: tierKeyless}, nil
 }
 
 type mcpSearchResponse struct {
