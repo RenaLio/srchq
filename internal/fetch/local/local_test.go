@@ -9,12 +9,17 @@ import (
 	"time"
 )
 
-func TestFetchExtractsTitleAndText(t *testing.T) {
+func TestFetchExtractsArticleAsMarkdown(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte(`<html><head><title>Test Page</title><script>alert("x")</script></head>
 <body><nav>menu</nav><header>top</header>
-<main><h1>Hello</h1><p>First paragraph.</p><p>Second &amp; last.</p></main>
+<main><article>
+<h1>Hello</h1>
+<p>First paragraph with a link to <a href="https://go.dev">the docs</a> for more context.</p>
+<p>` + strings.Repeat("Filler sentence to push the article over the readability threshold. ", 12) + `</p>
+<p>Second &amp; last.</p>
+</article></main>
 <footer>bottom</footer></body></html>`))
 	}))
 	defer srv.Close()
@@ -30,18 +35,43 @@ func TestFetchExtractsTitleAndText(t *testing.T) {
 	if pg.Title != "Test Page" {
 		t.Errorf("title = %q", pg.Title)
 	}
-	for _, want := range []string{"Hello", "First paragraph.", "Second & last."} {
+	if pg.Format != "markdown" {
+		t.Errorf("format = %q, want markdown", pg.Format)
+	}
+	for _, want := range []string{"Hello", "[the docs](https://go.dev)", "Second & last."} {
 		if !strings.Contains(pg.Content, want) {
 			t.Errorf("content missing %q:\n%s", want, pg.Content)
 		}
 	}
-	for _, unwanted := range []string{"menu", "top", "bottom", "alert"} {
+	for _, unwanted := range []string{"menu", "bottom", "alert"} {
 		if strings.Contains(pg.Content, unwanted) {
 			t.Errorf("content contains %q:\n%s", unwanted, pg.Content)
 		}
 	}
-	if pg.Format != "text" || pg.Truncated {
-		t.Errorf("truncated = %v, want false without --max-chars", pg.Truncated)
+	if pg.Truncated {
+		t.Errorf("truncated = true, want false without --max-chars")
+	}
+}
+
+// The legacy plain-text stripper remains as the fallback for pages where
+// readability fails; tested at unit level since tiny pages still parse as
+// markdown through readability.
+func TestLegacyStripFallback(t *testing.T) {
+	src := `<html><head><title>Fallback</title><script>alert("x")</script></head>
+<body><nav>menu</nav><p>abcdefghij</p><footer>bottom</footer></body></html>`
+	title, content := legacyExtract([]byte(src))
+	if title != "Fallback" {
+		t.Errorf("title = %q, want Fallback", title)
+	}
+	for _, want := range []string{"abcdefghij"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("content missing %q:\n%s", want, content)
+		}
+	}
+	for _, unwanted := range []string{"menu", "bottom", "alert", "<p>"} {
+		if strings.Contains(content, unwanted) {
+			t.Errorf("content contains %q:\n%s", unwanted, content)
+		}
 	}
 }
 

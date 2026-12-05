@@ -1,15 +1,20 @@
 package local
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"html"
 	"io"
 	"mime"
 	"net/http"
+	nurl "net/url"
 	"regexp"
 	"runtime"
 	"strings"
+
+	"github.com/JohannesKaufmann/html-to-markdown"
+	"github.com/go-shiori/go-readability"
 
 	"srchq/internal/fetch"
 	"srchq/internal/pool"
@@ -138,11 +143,12 @@ func (p *Provider) fetchOne(ctx context.Context, url string, maxChars int) fetch
 		return page
 	}
 
-	var title, content string
+	var title, content, format string
 	if mediaType == "text/plain" {
 		content = string(body)
+		format = "text"
 	} else {
-		title, content = extractHTML(body)
+		title, content, format = extractHTML(body, url)
 	}
 	content = strings.TrimSpace(content)
 	if content == "" {
@@ -155,7 +161,7 @@ func (p *Provider) fetchOne(ctx context.Context, url string, maxChars int) fetch
 	page.Title = title
 	page.Content = content
 	page.OK = true
-	page.Format = "text"
+	page.Format = format
 	page.Truncated = truncated
 	return page
 }
@@ -180,17 +186,54 @@ var (
 	spaceRe   = regexp.MustCompile(`[ \t\f\v]+`)
 )
 
-func extractHTML(body []byte) (string, string) {
-	src := string(body)
+var mdConverter = md.NewConverter("", true, nil)
 
-	title := ""
-	if m := titleRe.FindStringSubmatch(src); len(m) > 1 {
-		title = cleanInline(m[1])
+// extractHTML picks the main readable content and converts it to markdown;
+// pages where readability cannot find a main article fall back to the
+// legacy plain-text stripping.
+func extractHTML(body []byte, pageURL string) (string, string, string) {
+	if title, content := extractReadable(body, pageURL); content != "" {
+		return title, content, "markdown"
 	}
+	title, content := legacyExtract(body)
+	return title, content, "text"
+}
+
+func extractReadable(body []byte, pageURL string) (string, string) {
+	var u *nurl.URL
+	if parsed, err := nurl.Parse(pageURL); err == nil {
+		u = parsed
+	}
+	art, err := readability.FromReader(bytes.NewReader(body), u)
+	if err != nil {
+		return "", ""
+	}
+	markdown, err := mdConverter.ConvertString(art.Content)
+	if err != nil {
+		return "", ""
+	}
+	markdown = strings.TrimSpace(markdown)
+	if markdown == "" {
+		return "", ""
+	}
+	title := strings.TrimSpace(art.Title)
 	if title == "" {
-		title = ogTitle(src)
+		title = legacyTitle(string(body))
 	}
+	return title, markdown
+}
 
+func legacyExtract(body []byte) (string, string) {
+	return legacyTitle(string(body)), legacyContent(string(body))
+}
+
+func legacyTitle(src string) string {
+	if m := titleRe.FindStringSubmatch(src); len(m) > 1 {
+		return cleanInline(m[1])
+	}
+	return ogTitle(src)
+}
+func legacyContent(src string) string {
 	s := commentRe.ReplaceAllString(src, " ")
 	for _, re := range dropPatterns {
 		s = re.ReplaceAllString(s, " ")
@@ -200,7 +243,7 @@ func extractHTML(body []byte) (string, string) {
 	s = tagRe.ReplaceAllString(s, " ")
 	s = html.UnescapeString(s)
 
-	return title, normalizeText(s)
+	return normalizeText(s)
 }
 
 func cleanInline(s string) string {

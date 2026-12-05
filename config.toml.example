@@ -49,6 +49,8 @@
 # allow_private = true
 #     默认：true（允许抓取内网地址——本地 CLI 的设计）
 #     gateway 部署必须设 false（SSRF，见 M6 说明；guard 随触发实现）
+# 抽取管线：readability 主内容识别 → HTML 转 Markdown（format: markdown）；
+# readability 失败的页面回退为纯文本剥离（format: text）
 
 [defaults]
 # search_limit = 10
