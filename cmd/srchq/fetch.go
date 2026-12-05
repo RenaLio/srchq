@@ -103,14 +103,9 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, deepseek or local)", providerName)
 	}
 
-	loc := local.New()
-	uaValue := firstNonEmpty(ua, cfg.Providers.Local.UserAgent)
-	if uaValue != "" {
-		loc.UserAgent = local.UserAgentFor(uaValue)
-	}
-	loc.Concurrency = cfg.Engine.Concurrency
-	if cfg.Providers.Local.SupportsPDF != nil {
-		loc.PDFSupport = *cfg.Providers.Local.SupportsPDF
+	loc := newLocal(cfg)
+	if ua != "" {
+		loc.UserAgent = local.UserAgentFor(ua)
 	}
 	eng := fetch.New([]fetch.Provider{
 		newTavily(cfg),
@@ -181,6 +176,19 @@ func normalizeURLs(args []string) ([]string, error) {
 		return nil, fmt.Errorf("too many urls: %d (max %d)", len(out), maxFetchURLs)
 	}
 	return out, nil
+}
+
+// newLocal 与 CLI 侧共用：MCP server 里 local 也是 fetch 链的最终兜底。
+func newLocal(cfg *config.Config) *local.Provider {
+	loc := local.New()
+	if cfg.Providers.Local.UserAgent != "" {
+		loc.UserAgent = local.UserAgentFor(cfg.Providers.Local.UserAgent)
+	}
+	loc.Concurrency = cfg.Engine.Concurrency
+	if cfg.Providers.Local.SupportsPDF != nil {
+		loc.PDFSupport = *cfg.Providers.Local.SupportsPDF
+	}
+	return loc
 }
 
 func writeFetchFile(path string, resp fetch.Response, asJSON, explain bool) error {
