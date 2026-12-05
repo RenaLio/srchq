@@ -27,6 +27,9 @@ func fetchMockTavily(t *testing.T, raw string) {
 	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
 	t.Setenv("TAVILY_API_KEY", "test-key")
 	t.Setenv("EXA_API_KEY", "")
+	// Keep the keyless providers off the real network in tests.
+	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
+	t.Setenv("SRCHQ_KEENABLE_URL", "http://127.0.0.1:1")
 }
 
 func htmlServer(t *testing.T) *httptest.Server {
@@ -367,6 +370,10 @@ extract_depth = "advanced"
 }
 
 func TestSearchAggregateCountIsExact(t *testing.T) {
+	writeConfig(t, `
+[defaults]
+search_order = ["tavily", "exa"]
+`)
 	fetchMockTavily(t, `{"results":[{"url":"https://a.example","content":"x"}]}`)
 
 	var stdout, stderr bytes.Buffer
@@ -378,7 +385,8 @@ func TestSearchAggregateCountIsExact(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v\n%s", err, stdout.String())
 	}
-	if len(resp.Providers) != 1 || resp.Providers[0].Name != "tavily" {
+	// N=1 selects exactly the first provider of the configured order.
+	if len(resp.Providers) != 1 || resp.Providers[0].Name != "tavily" || !resp.Providers[0].OK {
 		t.Fatalf("providers = %+v, want exactly tavily for --aggregate 1", resp.Providers)
 	}
 }
@@ -418,8 +426,14 @@ func TestSearchOutputSavesToFile(t *testing.T) {
 	if err := json.Unmarshal(data, &resp); err != nil {
 		t.Fatalf("file is not valid JSON: %v", err)
 	}
-	if len(resp.Providers) == 0 || len(resp.Providers[0].Results) == 0 {
-		t.Fatalf("file response = %+v", resp)
+	okProvider := false
+	for _, pr := range resp.Providers {
+		if pr.OK && len(pr.Results) > 0 {
+			okProvider = true
+		}
+	}
+	if !okProvider {
+		t.Fatalf("no provider with results in file response = %+v", resp)
 	}
 }
 

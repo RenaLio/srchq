@@ -47,6 +47,15 @@
 # supports_pdf = true
 #     默认：true（keyed REST 与 keyless MCP 都能可靠提取 PDF 文本）
 
+[providers.keenable]
+# key = "keen_xxx"
+#     默认：无（search/fetch 走 /public 端点匿名调用，per-IP 共享池 1,000 次/小时）
+#     申请：控制台创建，或 device login；免费 key 100k 请求/月
+# base_url = "https://api.keenable.ai"
+#     默认：https://api.keenable.ai
+# supports_pdf = true
+#     默认：true（上游文档：PDFs 以 markdown 返回）
+
 [providers.local]
 # user_agent = "chrome"
 #     默认：chrome（按运行平台生成对应的 Chrome UA）
@@ -65,12 +74,13 @@
 # search_limit = 10
 #     默认：10（search 向每个 provider 请求的条数；flag -n 优先于这里；
 #     fetch 不用 limit——URL 个数即批量，长度由 --max-chars 控制）
-# search_order = ["tavily", "exa"]
-#     默认：["tavily", "exa"]
-#     名单即降级顺序；未知名字报错；只取前 maxTryProviderNum(3) 家
-# fetch_order = ["exa", "tavily", "local"]
-#     默认：["exa", "tavily", "local"]
-#     同上；tavily/exa 无 key 时自动走 keyless，local 是最终兜底
+# search_order = ["exa", "keenable", "tavily"]
+#     默认：["exa", "keenable", "tavily"]
+#     名单即降级顺序；未知名字报错；只取前 maxTryProviderNum(4) 家
+#     可选：tavily | exa | keenable
+# fetch_order = ["exa", "keenable", "tavily", "local"]
+#     默认：["exa", "keenable", "tavily", "local"]
+#     同上；tavily/exa/keenable 无 key 时自动走 keyless，local 是最终兜底
 
 [engine]
 # search_timeout = "90s"

@@ -129,23 +129,23 @@ func TestFetchCapsAtMaxTryProviderNum(t *testing.T) {
 			pages: []Page{{URL: "u1", OK: false, Error: "failed on " + name}},
 		}
 	}
-	f1, f2, f3, f4 := prov("a"), prov("b"), prov("c"), prov("d")
+	f1, f2, f3, f4, f5 := prov("a"), prov("b"), prov("c"), prov("d"), prov("e")
 
-	resp, err := New(providers(f1, f2, f3, f4)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", true)
+	resp, err := New(providers(f1, f2, f3, f4, f5)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if f1.calls != 1 || f2.calls != 1 || f3.calls != 1 {
-		t.Errorf("first three should be attempted once each")
+	if f1.calls != 1 || f2.calls != 1 || f3.calls != 1 || f4.calls != 1 {
+		t.Errorf("first four should be attempted once each")
 	}
-	if f4.calls != 0 {
-		t.Errorf("fourth provider calls = %d, want 0 (cap = %d)", f4.calls, maxTryProviderNum)
+	if f5.calls != 0 {
+		t.Errorf("fifth provider calls = %d, want 0 (cap = %d)", f5.calls, maxTryProviderNum)
 	}
-	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "failed on c" {
-		t.Fatalf("page = %+v, want error from the third provider", resp.Pages[0])
+	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "failed on d" {
+		t.Fatalf("page = %+v, want error from the fourth provider", resp.Pages[0])
 	}
-	if len(resp.Pages[0].Attempts) != 3 {
-		t.Errorf("attempts = %d, want 3", len(resp.Pages[0].Attempts))
+	if len(resp.Pages[0].Attempts) != 4 {
+		t.Errorf("attempts = %d, want 4", len(resp.Pages[0].Attempts))
 	}
 }
 

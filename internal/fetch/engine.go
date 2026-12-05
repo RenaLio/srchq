@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const maxTryProviderNum = 3
+const maxTryProviderNum = 4
 
 // pdfUnsupported is the honest-failure error for PDF URLs that no provider
 // in the chain can handle.

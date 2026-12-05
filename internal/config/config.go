@@ -42,9 +42,10 @@ type Config struct {
 }
 
 type Providers struct {
-	Tavily TavilyConfig `toml:"tavily"`
-	Exa    ExaConfig    `toml:"exa"`
-	Local  LocalConfig  `toml:"local"`
+	Tavily   TavilyConfig   `toml:"tavily"`
+	Exa      ExaConfig      `toml:"exa"`
+	Keenable KeenableConfig `toml:"keenable"`
+	Local    LocalConfig    `toml:"local"`
 }
 
 type TavilyConfig struct {
@@ -59,6 +60,12 @@ type ExaConfig struct {
 	Key         string `toml:"key"`
 	BaseURL     string `toml:"base_url"`
 	MCPURL      string `toml:"mcp_url"`
+	SupportsPDF *bool  `toml:"supports_pdf"`
+}
+
+type KeenableConfig struct {
+	Key         string `toml:"key"`
+	BaseURL     string `toml:"base_url"`
 	SupportsPDF *bool  `toml:"supports_pdf"`
 }
 
@@ -120,8 +127,8 @@ func DefaultConfig() *Config {
 	cfg := &Config{
 		Defaults: Defaults{
 			SearchLimit: 10,
-			SearchOrder: []string{"tavily", "exa"},
-			FetchOrder:  []string{"exa", "tavily", "local"},
+			SearchOrder: []string{"exa", "keenable", "tavily"},
+			FetchOrder:  []string{"exa", "keenable", "tavily", "local"},
 		},
 		Engine: Engine{
 			SearchTimeout: "90s",
@@ -164,10 +171,10 @@ func (c *Config) fillDefaults() {
 		c.Defaults.SearchLimit = 10
 	}
 	if len(c.Defaults.SearchOrder) == 0 {
-		c.Defaults.SearchOrder = []string{"tavily", "exa"}
+		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily"}
 	}
 	if len(c.Defaults.FetchOrder) == 0 {
-		c.Defaults.FetchOrder = []string{"exa", "tavily", "local"}
+		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "local"}
 	}
 	if c.Engine.SearchTimeout == "" {
 		c.Engine.SearchTimeout = "90s"
@@ -206,8 +213,8 @@ const initTemplate = `# srchq configuration. Docs: srchq config (show effective 
 
 [defaults]
 search_limit = 10
-search_order = ["tavily", "exa"]
-fetch_order = ["exa", "tavily", "local"]
+search_order = ["exa", "keenable", "tavily"]
+fetch_order = ["exa", "keenable", "tavily", "local"]
 
 [engine]
 search_timeout = "90s"

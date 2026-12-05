@@ -16,8 +16,14 @@ import (
 	"srchq/internal/output"
 	"srchq/internal/search"
 	searchexa "srchq/internal/search/exa"
+	searchkeenable "srchq/internal/search/keenable"
 	searchtavily "srchq/internal/search/tavily"
 )
+
+// validSearchProvider lists the providers the search CLI can address.
+var validSearchProviders = map[string]bool{"tavily": true, "exa": true, "keenable": true}
+
+func validSearchProvider(name string) bool { return validSearchProviders[name] }
 
 func newSearchCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -103,7 +109,7 @@ func searchUsage(cmd *cobra.Command) error {
 func addSearchFlags(cmd *cobra.Command) {
 	flags := cmd.Flags()
 	flags.IntP("count", "n", 0, "results per provider (default: 10 or config)")
-	flags.StringP("provider", "p", "", "use only one provider: tavily | exa")
+	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable")
 	flags.String("lang", "", `filter results by language (e.g. "zh")`)
 	flags.String("after", "", "only results published after YYYY-MM-DD")
 	flags.String("before", "", "only results published before YYYY-MM-DD")
@@ -139,8 +145,8 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 	if count < 1 || count > 20 {
 		return fmt.Errorf("--count must be between 1 and 20")
 	}
-	if providerName != "" && providerName != "tavily" && providerName != "exa" {
-		return fmt.Errorf("unknown provider %q (want tavily or exa)", providerName)
+	if providerName != "" && !validSearchProvider(providerName) {
+		return fmt.Errorf("unknown provider %q (want tavily, exa or keenable)", providerName)
 	}
 	if providerName != "" && aggSpec != "" {
 		return fmt.Errorf("-p and --aggregate are mutually exclusive")
@@ -186,7 +192,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 				if name == "" {
 					continue
 				}
-				if name != "tavily" && name != "exa" {
+				if !validSearchProvider(name) {
 					return fmt.Errorf("unknown provider %q in --aggregate", name)
 				}
 				names = append(names, name)
@@ -235,7 +241,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		filters = &search.Filters{Requested: requested, Resolved: resolved}
 	}
 
-	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg)})
+	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg), newKeenable(cfg)})
 
 	searchTimeout, perr := time.ParseDuration(cfg.Engine.SearchTimeout)
 	if perr != nil {
@@ -326,6 +332,16 @@ func newExa(cfg *config.Config) *searchexa.Provider {
 		os.Getenv("SRCHQ_EXA_MCP_URL"),
 		cfg.Providers.Exa.MCPURL,
 		p.MCPURL,
+	)
+	return p
+}
+
+func newKeenable(cfg *config.Config) *searchkeenable.Provider {
+	p := searchkeenable.New(keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key))
+	p.BaseURL = firstNonEmpty(
+		os.Getenv("SRCHQ_KEENABLE_URL"),
+		cfg.Providers.Keenable.BaseURL,
+		p.BaseURL,
 	)
 	return p
 }

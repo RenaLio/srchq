@@ -22,6 +22,9 @@ func mockTavily(t *testing.T) *httptest.Server {
 	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
 	t.Setenv("TAVILY_API_KEY", "test-key")
 	t.Setenv("EXA_API_KEY", "")
+	// Keep the keyless providers off the real network in tests.
+	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
+	t.Setenv("SRCHQ_KEENABLE_URL", "http://127.0.0.1:1")
 	return srv
 }
 
@@ -41,16 +44,24 @@ func TestRunEndToEndJSON(t *testing.T) {
 	if resp.Query != "hono" || resp.Mode != "order" {
 		t.Errorf("unexpected response header: %+v", resp)
 	}
-	if len(resp.Providers) != 2 {
-		t.Fatalf("providers = %d, want 2 (tavily answered, exa not attempted)", len(resp.Providers))
+	if len(resp.Providers) != 3 {
+		t.Fatalf("providers = %d, want 3 (chain order, tavily answers third)", len(resp.Providers))
 	}
-	if resp.Providers[0].Name != "tavily" || !resp.Providers[0].OK {
-		t.Fatalf("unexpected first provider: %+v", resp.Providers[0])
+	for i, want := range []string{"exa", "keenable", "tavily"} {
+		if resp.Providers[i].Name != want {
+			t.Fatalf("provider %d = %s, want %s (chain order)", i, resp.Providers[i].Name, want)
+		}
 	}
-	if resp.Providers[1].Name != "exa" || resp.Providers[1].Attempted || resp.Providers[1].Error != "not attempted" {
-		t.Fatalf("unexpected second provider: %+v", resp.Providers[1])
+	last := resp.Providers[2]
+	if !last.OK {
+		t.Fatalf("unexpected third provider: %+v, want tavily ok", last)
 	}
-	if got := resp.Providers[0].Results[0]; got.Title != "Hono" || got.Date != "2026-11-30T00:00:00Z" {
+	for _, pr := range resp.Providers[:2] {
+		if len(pr.Results) != 0 {
+			t.Errorf("failed provider %s must not carry results", pr.Name)
+		}
+	}
+	if got := last.Results[0]; got.Title != "Hono" || got.Date != "2026-11-30T00:00:00Z" {
 		t.Errorf("unexpected result: %+v", got)
 	}
 }
@@ -68,8 +79,10 @@ func TestVersion(t *testing.T) {
 func TestRunNoKeysStillAttemptsKeylessTavily(t *testing.T) {
 	t.Setenv("TAVILY_API_KEY", "")
 	t.Setenv("EXA_API_KEY", "")
+	t.Setenv("KEENABLE_API_KEY", "")
 	t.Setenv("SRCHQ_TAVILY_URL", "http://127.0.0.1:1") // deterministically unreachable
 	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
+	t.Setenv("SRCHQ_KEENABLE_URL", "http://127.0.0.1:1")
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"search", "q", "--json"}, &stdout, &stderr)

@@ -77,6 +77,8 @@ func runStatus(cmd *cobra.Command, cfg *config.Config, configPath, configUsed st
 			tavilyStatus("fetch", keyOr(os.Getenv("TAVILY_API_KEY"), cfg.Providers.Tavily.Key), cfg.Providers.Tavily.ExtractDepth),
 			exaStatus("search", keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key)),
 			exaStatus("fetch", keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key)),
+			keenableStatus("search", keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key)),
+			keenableStatus("fetch", keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key)),
 			{Surface: "fetch", Name: "local", Mode: "local", Tier: "local"},
 		},
 		Defaults: statusDefaults{
@@ -127,6 +129,19 @@ func exaStatus(surface, key string) statusProvider {
 		}
 	}
 	return statusProvider{Surface: surface, Name: "exa", Mode: mode, Tier: mode, KeyFrom: keyFrom}
+}
+
+func keenableStatus(surface, key string) statusProvider {
+	mode := "keyless"
+	keyFrom := ""
+	if strings.TrimSpace(key) != "" {
+		mode = "keyed"
+		keyFrom = "env"
+		if os.Getenv("KEENABLE_API_KEY") == "" {
+			keyFrom = "config"
+		}
+	}
+	return statusProvider{Surface: surface, Name: "keenable", Mode: mode, Tier: mode, KeyFrom: keyFrom}
 }
 
 func writeStatusText(cmd *cobra.Command, out statusOutput) {

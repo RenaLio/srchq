@@ -114,7 +114,14 @@ search_order = ["exa", "tavily"]
 	}
 }
 
+func disableKeylessNetwork(t *testing.T) {
+	t.Helper()
+	t.Setenv("SRCHQ_EXA_MCP_URL", "http://127.0.0.1:1")
+	t.Setenv("SRCHQ_KEENABLE_URL", "http://127.0.0.1:1")
+}
+
 func TestConfigKeyEnvPrecedence(t *testing.T) {
+	disableKeylessNetwork(t)
 	writeConfig(t, `
 [providers.tavily]
 key = "tvly-file"
@@ -139,6 +146,7 @@ key = "tvly-file"
 }
 
 func TestConfigKeyFallbackToFile(t *testing.T) {
+	disableKeylessNetwork(t)
 	writeConfig(t, `
 [providers.tavily]
 key = "tvly-file"
@@ -163,6 +171,7 @@ key = "tvly-file"
 }
 
 func TestFlagLimitBeatsConfig(t *testing.T) {
+	disableKeylessNetwork(t)
 	writeConfig(t, `
 [defaults]
 search_limit = 3

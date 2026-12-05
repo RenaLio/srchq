@@ -15,6 +15,7 @@ import (
 	"srchq/internal/config"
 	"srchq/internal/fetch"
 	fetchexa "srchq/internal/fetch/exa"
+	fetchkeenable "srchq/internal/fetch/keenable"
 	"srchq/internal/fetch/local"
 	fetchtavily "srchq/internal/fetch/tavily"
 	"srchq/internal/output"
@@ -101,9 +102,9 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		return fmt.Errorf("--timeout must be positive (e.g. 30s, 2m)")
 	}
 	switch providerName {
-	case "", "tavily", "exa", "local":
+	case "", "tavily", "exa", "keenable", "local":
 	default:
-		return fmt.Errorf("unknown provider %q (want tavily, exa or local)", providerName)
+		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable or local)", providerName)
 	}
 
 	loc := local.New()
@@ -118,6 +119,7 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 	eng := fetch.New([]fetch.Provider{
 		newFetchTavily(cfg),
 		newFetchExa(cfg),
+		newFetchKeenable(cfg),
 		loc,
 	})
 
@@ -189,6 +191,19 @@ func writeFetchFile(path string, resp fetch.Response, asJSON, explain bool) erro
 	}
 	output.FetchTextFile(path, resp, explain)
 	return nil
+}
+
+func newFetchKeenable(cfg *config.Config) *fetchkeenable.Provider {
+	p := fetchkeenable.New(keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key))
+	p.BaseURL = firstNonEmpty(
+		os.Getenv("SRCHQ_KEENABLE_URL"),
+		cfg.Providers.Keenable.BaseURL,
+		p.BaseURL,
+	)
+	if cfg.Providers.Keenable.SupportsPDF != nil {
+		p.PDFSupport = *cfg.Providers.Keenable.SupportsPDF
+	}
+	return p
 }
 
 func newFetchTavily(cfg *config.Config) *fetchtavily.Provider {
