@@ -41,7 +41,6 @@ jobs:
         run: |
           EXT=""
           [ "$GOOS" = "windows" ] && EXT=".exe"
-          VERSION="${VERSION#v}"   # 模板自带 v 前缀，注入值剥掉避免 vv
           OUT="dist/${BINARY}-${VERSION}-${GOOS}-${GOARCH}${EXT}"
           CGO_ENABLED=0 go build -trimpath \
             -ldflags "-s -w -X main.version=${VERSION}" \

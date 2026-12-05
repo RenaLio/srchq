@@ -11,8 +11,9 @@ import (
 	"github.com/RenaLio/srchq/internal/search"
 )
 
-// version 由 release workflow 通过 -ldflags "-X main.version=..." 注入。
-var version = "0.0.1"
+// version 由 release workflow 通过 -ldflags "-X main.version=..." 注入
+// （tag 形如 v0.1.0，本身带 v 前缀）；本地构建默认 v0.0.1。
+var version = "v0.0.1"
 
 type exitError struct {
 	code int
@@ -83,7 +84,7 @@ zero configuration — keyless access is built in.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.SetVersionTemplate("srchq v{{.Version}}\n")
+	root.SetVersionTemplate("srchq {{.Version}}\n")
 	root.PersistentFlags().String("config", "", "path to config file (default: platform config dir)")
 	root.AddCommand(newSearchCmd())
 	root.AddCommand(newFetchCmd())
