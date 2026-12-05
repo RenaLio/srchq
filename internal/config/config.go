@@ -118,7 +118,7 @@ func DefaultConfig() *Config {
 		Defaults: Defaults{
 			SearchLimit: 10,
 			SearchOrder: []string{"tavily", "exa"},
-			FetchOrder:  []string{"tavily", "exa", "local"},
+			FetchOrder:  []string{"exa", "tavily", "local"},
 		},
 		Engine: Engine{
 			SearchTimeout: "90s",
@@ -164,7 +164,7 @@ func (c *Config) fillDefaults() {
 		c.Defaults.SearchOrder = []string{"tavily", "exa"}
 	}
 	if len(c.Defaults.FetchOrder) == 0 {
-		c.Defaults.FetchOrder = []string{"tavily", "exa", "local"}
+		c.Defaults.FetchOrder = []string{"exa", "tavily", "local"}
 	}
 	if c.Engine.SearchTimeout == "" {
 		c.Engine.SearchTimeout = "90s"
@@ -204,7 +204,7 @@ const initTemplate = `# srchq configuration. Docs: srchq config (show effective 
 [defaults]
 search_limit = 10
 search_order = ["tavily", "exa"]
-fetch_order = ["tavily", "exa", "local"]
+fetch_order = ["exa", "tavily", "local"]
 
 [engine]
 search_timeout = "90s"

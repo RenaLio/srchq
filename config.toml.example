@@ -59,8 +59,8 @@
 # search_order = ["tavily", "exa"]
 #     默认：["tavily", "exa"]
 #     名单即降级顺序；未知名字报错；只取前 maxTryProviderNum(3) 家
-# fetch_order = ["tavily", "exa", "local"]
-#     默认：["tavily", "exa", "local"]
+# fetch_order = ["exa", "tavily", "local"]
+#     默认：["exa", "tavily", "local"]
 #     同上；tavily/exa 无 key 时自动走 keyless，local 是最终兜底
 
 [engine]
