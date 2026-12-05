@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"srchq/internal/config"
 	"srchq/internal/output"
@@ -34,8 +35,69 @@ func newSearchCmd() *cobra.Command {
 			return runSearch(cmd, args[0], cfg)
 		},
 	}
+	cmd.SetUsageFunc(searchUsage)
 	addSearchFlags(cmd)
 	return cmd
+}
+
+// flagGroup renders one help section of the search usage.
+type flagGroup struct {
+	title string
+	names []string
+}
+
+var searchFlagGroups = []flagGroup{
+	{
+		title: "Search options:",
+		names: []string{"count", "provider", "aggregate", "lang", "after", "before", "site", "exclude-site"},
+	},
+	{
+		title: "Output options:",
+		names: []string{"json", "output", "explain", "raw"},
+	},
+}
+
+func searchUsage(cmd *cobra.Command) error {
+	var b strings.Builder
+	b.WriteString("Usage:\n  srchq search \"query\" [flags]\n\n")
+	if cmd.Example != "" {
+		b.WriteString("Examples:\n" + cmd.Example + "\n")
+	}
+
+	flags := cmd.Flags()
+	grouped := map[string]bool{}
+	for _, g := range searchFlagGroups {
+		fs := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
+		for _, name := range g.names {
+			if f := flags.Lookup(name); f != nil {
+				fs.AddFlag(f)
+				grouped[name] = true
+			}
+		}
+		if fs.HasAvailableFlags() {
+			b.WriteString("\n" + g.title + "\n")
+			b.WriteString(fs.FlagUsages())
+		}
+	}
+
+	other := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if !grouped[f.Name] && !f.Hidden {
+			other.AddFlag(f)
+		}
+	})
+	if other.HasAvailableFlags() {
+		b.WriteString("\nFlags:\n")
+		b.WriteString(other.FlagUsages())
+	}
+
+	if inherited := cmd.InheritedFlags(); inherited.HasAvailableFlags() {
+		b.WriteString("\nGlobal Flags:\n")
+		b.WriteString(inherited.FlagUsages())
+	}
+
+	_, err := fmt.Fprint(cmd.OutOrStderr(), b.String())
+	return err
 }
 
 func addSearchFlags(cmd *cobra.Command) {
