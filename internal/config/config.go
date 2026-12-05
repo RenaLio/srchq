@@ -204,7 +204,7 @@ func (c *Config) fillDefaults() {
 	}
 }
 
-const initTemplate = `# srchq configuration. Docs: srchq config (show effective values, keys redacted)
+const initTemplate = `# srchq configuration. Docs: srchq config path, then edit the file by hand.
 #
 # All keys are commented out on purpose: uncomment and fill in to upgrade
 # from keyless (free, rate-limited) to keyed access. Leaving them commented
@@ -247,31 +247,3 @@ func InitFile(path string) error {
 	return os.WriteFile(path, []byte(initTemplate), 0o600)
 }
 
-// Redacted returns a copy with every key masked for display.
-func (c *Config) Redacted() *Config {
-	out := *c
-	mask := func(k string) string {
-		if k == "" {
-			return ""
-		}
-		r := []rune(k)
-		if len(r) <= 5 {
-			return "***REDACTED***"
-		}
-		return string(r[:5]) + "***REDACTED***"
-	}
-	out.Providers = Providers{
-		Tavily: TavilyConfig{
-			Key:         mask(c.Providers.Tavily.Key),
-			BaseURL:     c.Providers.Tavily.BaseURL,
-			SearchDepth: c.Providers.Tavily.SearchDepth,
-		},
-		Exa: ExaConfig{
-			Key:     mask(c.Providers.Exa.Key),
-			BaseURL: c.Providers.Exa.BaseURL,
-			MCPURL:  c.Providers.Exa.MCPURL,
-		},
-		Local: c.Providers.Local,
-	}
-	return &out
-}

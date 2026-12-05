@@ -248,7 +248,7 @@ func TestConfigPathAndInit(t *testing.T) {
 	}
 }
 
-func TestConfigShowRedactsKeys(t *testing.T) {
+func TestConfigPrintsPathNeverShowsContent(t *testing.T) {
 	writeConfig(t, `
 [providers.tavily]
 key = "tvly-secret-key"
@@ -258,10 +258,12 @@ key = "tvly-secret-key"
 	if code := execute([]string{"config"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
 	}
-	if strings.Contains(stdout.String(), "tvly-secret-key") {
-		t.Errorf("show leaks key:\n%s", stdout.String())
+	out := stdout.String()
+	if !strings.Contains(out, "config.toml") {
+		t.Errorf("config output = %q, want the config file path", out)
 	}
-	if !strings.Contains(stdout.String(), "***REDACTED***") {
-		t.Errorf("show output missing redaction marker:\n%s", stdout.String())
+	// The config content must never be displayed, redacted or not.
+	if strings.Contains(out, "providers") || strings.Contains(out, "tvly-secret-key") || strings.Contains(out, "REDACTED") {
+		t.Errorf("config output leaks content:\n%s", out)
 	}
 }

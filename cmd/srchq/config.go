@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/BurntSushi/toml"
 	"github.com/spf13/cobra"
 
 	"srchq/internal/config"
@@ -13,17 +12,16 @@ import (
 func newConfigCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Show or manage the config file",
-		Long: `Show the effective config (keys redacted), write an init template,
-or print the config file path. Keys in the config file are plaintext:
-prefer environment variables for CI and containers.`,
+		Short: "Manage the config file",
+		Long: `Manage the config file: write an init template or print its path.
+The config file itself is never displayed — it may contain plaintext keys;
+use `+"`config path`"+` to locate it and edit it by hand.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, err := loadConfig(cmd)
-			if err != nil {
-				return err
-			}
-			return toml.NewEncoder(cmd.OutOrStdout()).Encode(cfg.Redacted())
+			flagPath, _ := cmd.Flags().GetString("config")
+			path, _ := config.ResolvePath(flagPath)
+			fmt.Fprintln(cmd.OutOrStdout(), path)
+			return nil
 		},
 	}
 

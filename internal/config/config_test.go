@@ -124,20 +124,6 @@ func TestInitFileFailsWhenExists(t *testing.T) {
 	}
 }
 
-func TestRedactedMasksKeys(t *testing.T) {
-	cfg := DefaultConfig()
-	cfg.Providers.Tavily.Key = "tvly-secret-key"
-	out := cfg.Redacted()
-	if strings.Contains(out.Providers.Tavily.Key, "secret") {
-		t.Errorf("redacted key leaks secret: %q", out.Providers.Tavily.Key)
-	}
-	if !strings.HasSuffix(out.Providers.Tavily.Key, "***REDACTED***") {
-		t.Errorf("redacted key = %q", out.Providers.Tavily.Key)
-	}
-	if cfg.Providers.Tavily.Key != "tvly-secret-key" {
-		t.Errorf("original config mutated")
-	}
-}
 
 func TestLoadValidatesExtractDepth(t *testing.T) {
 	p := writeTemp(t, `
