@@ -17,9 +17,13 @@ import (
 
 const (
 	DefaultBaseURL = "https://api.exa.ai"
-	DefaultMCPURL  = "https://mcp.exa.ai/mcp"
+	// The hosted MCP server enables only the default tools unless an explicit
+	// ?tools= list is given, so the default URL opts in to the advanced
+	// search tool; the list also keeps web_fetch_exa for the fetch adapter,
+	// which shares this config value.
+	DefaultMCPURL = "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa"
 
-	mcpToolSearch = "web_search_exa"
+	mcpToolSearch = "web_search_advanced_exa"
 	tierKeyed     = "keyed"
 	tierKeyless   = "keyless"
 )
@@ -63,16 +67,16 @@ func dayEnd(s string) string {
 	return s
 }
 
-// REST supports date and domain filters natively; the keyless MCP search
-// tool accepts only a query, so filters are unsupported on that channel.
+// REST supports date and domain filters natively; the keyless MCP channel
+// uses the web_search_advanced_exa tool, which supports the same filters
+// (but no language).
 func (p *Provider) FilterSupport() map[string]bool {
-	keyed := strings.TrimSpace(p.APIKey) != ""
 	return map[string]bool{
 		"lang":         false,
-		"after":        keyed,
-		"before":       keyed,
-		"site":         keyed,
-		"exclude-site": keyed,
+		"after":        true,
+		"before":       true,
+		"site":         true,
+		"exclude-site": true,
 	}
 }
 
@@ -197,72 +201,66 @@ func (p *Provider) searchREST(ctx context.Context, req search.Request) (search.S
 }
 
 // searchMCP runs the keyless channel: the hosted MCP server's
-// web_search_exa tool, which takes only a query — filters are dropped.
+// web_search_advanced_exa tool, which mirrors the REST filters and replies
+// with a structured JSON payload.
 func (p *Provider) searchMCP(ctx context.Context, req search.Request) (search.SearchOutput, error) {
-	text, err := mcp.CallTool(ctx, p.Client, strings.TrimRight(p.MCPURL, "/"), mcpToolSearch, map[string]any{
-		"query":      req.Query,
-		"objective":  req.Query,
-		"numResults": req.Limit,
-	})
+	args := map[string]any{
+		"query":            req.Query,
+		"numResults":       req.Limit,
+		"enableHighlights": true,
+	}
+	if len(req.Sites) > 0 {
+		args["includeDomains"] = req.Sites
+	}
+	if len(req.ExcludeSites) > 0 {
+		args["excludeDomains"] = req.ExcludeSites
+	}
+	if req.After != "" {
+		args["startPublishedDate"] = req.After
+	}
+	if req.Before != "" {
+		args["endPublishedDate"] = req.Before
+	}
+
+	text, err := mcp.CallTool(ctx, p.Client, strings.TrimRight(p.MCPURL, "/"), mcpToolSearch, args)
 	if err != nil {
 		return search.SearchOutput{}, err
 	}
 
-	results := parseSearchBlocks(text, tierKeyless)
-	if len(results) == 0 {
+	var parsed mcpSearchResponse
+	if err := json.Unmarshal([]byte(text), &parsed); err != nil {
+		return search.SearchOutput{}, fmt.Errorf("exa mcp: decode response: %w", err)
+	}
+
+	out := make([]search.Result, 0, len(parsed.Results))
+	for _, r := range parsed.Results {
+		snippet := strings.Join(r.Highlights, " ")
+		if strings.TrimSpace(snippet) == "" {
+			snippet = r.Summary
+		}
+		out = append(out, search.Result{
+			Title:   r.Title,
+			URL:     r.URL,
+			Snippet: search.Truncate(strings.TrimSpace(snippet), search.SnippetMaxChars),
+			Summary: strings.TrimSpace(r.Summary),
+			Date:    search.NormalizeDate(r.PublishedDate),
+			Score:   r.Score,
+		})
+	}
+	if len(out) == 0 {
 		msg := search.Truncate(strings.TrimSpace(text), 200)
 		return search.SearchOutput{}, fmt.Errorf("exa mcp: no results parsed: %s", msg)
 	}
-	return search.SearchOutput{Results: results, Tier: tierKeyless}, nil
+	return search.SearchOutput{Results: out, Tier: tierKeyless}, nil
 }
 
-// parseSearchBlocks parses the text output of the web_search_exa tool.
-// Each result starts with "Title:"/"URL:"/"Published:"/"Author:" lines
-// followed by a "Highlights:" section; results are separated by "---" lines.
-func parseSearchBlocks(text, tier string) []search.Result {
-	var out []search.Result
-	for _, block := range strings.Split(text, "\n---\n") {
-		var r search.Result
-		var highlights strings.Builder
-		inHighlights := false
-		for line := range strings.SplitSeq(block, "\n") {
-			t := strings.TrimSpace(line)
-			switch {
-			case strings.HasPrefix(t, "Title: "):
-				r.Title = strings.TrimSpace(strings.TrimPrefix(t, "Title: "))
-			case strings.HasPrefix(t, "URL: "):
-				r.URL = strings.TrimSpace(strings.TrimPrefix(t, "URL: "))
-			case strings.HasPrefix(t, "Published: "):
-				d := strings.TrimSpace(strings.TrimPrefix(t, "Published: "))
-				if d != "" && d != "N/A" {
-					r.Date = search.NormalizeDate(d)
-				}
-			case t == "Highlights:":
-				inHighlights = true
-			case strings.HasPrefix(t, "Author: "):
-				// metadata only
-			case inHighlights && t != "":
-				highlights.WriteString(stripListNumber(t))
-				highlights.WriteString(" ")
-			}
-		}
-		if r.URL == "" {
-			continue
-		}
-		r.Snippet = search.Truncate(strings.TrimSpace(highlights.String()), search.SnippetMaxChars)
-		out = append(out, r)
-	}
-	return out
-}
-
-// stripListNumber removes a leading "N. " from a numbered highlight line.
-func stripListNumber(s string) string {
-	i := 0
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		i++
-	}
-	if i > 0 && i+1 < len(s) && s[i] == '.' && s[i+1] == ' ' {
-		return s[i+2:]
-	}
-	return s
+type mcpSearchResponse struct {
+	Results []struct {
+		Title         string   `json:"title"`
+		URL           string   `json:"url"`
+		PublishedDate string   `json:"publishedDate"`
+		Highlights    []string `json:"highlights"`
+		Summary       string   `json:"summary"`
+		Score         *float64 `json:"score"`
+	} `json:"results"`
 }

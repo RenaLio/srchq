@@ -107,7 +107,7 @@ func TestSearchKeylessMCP(t *testing.T) {
 			t.Errorf("decode request body: %v", err)
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		payload := `{"result":{"content":[{"type":"text","text":"Title: Hono\nURL: https://hono.dev\nPublished: N/A\nAuthor: N/A\nHighlights:\n1. routing middleware\n\n2. fast web framework\n\n---\n\nTitle: NoURL\nPublished: N/A\nAuthor: N/A\n"}]}}`
+		payload := `{"result":{"content":[{"type":"text","text":"{\"results\":[{\"title\":\"Hono\",\"url\":\"https://hono.dev\",\"publishedDate\":\"2026-11-30T12:00:00.000Z\",\"highlights\":[\"routing\",\"middleware\"],\"score\":0.9},{\"title\":\"no url here\"}]}"}]}}`
 		io.WriteString(w, "event: message\ndata: "+payload+"\n\n")
 	}))
 	defer srv.Close()
@@ -115,33 +115,68 @@ func TestSearchKeylessMCP(t *testing.T) {
 	p := New("") // keyless
 	p.MCPURL = srv.URL
 
-	out, err := p.Search(context.Background(), search.Request{Query: "hono", Limit: 5})
+	req := search.Request{
+		Query: "hono", Limit: 5,
+		After: "2024-01-01", Before: "2025-06-30",
+		Sites: []string{"hono.dev"}, ExcludeSites: []string{"example.com"},
+	}
+	out, err := p.Search(context.Background(), req)
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
 	params, ok := gotBody["params"].(map[string]any)
-	if !ok || params["name"] != "web_search_exa" {
-		t.Errorf("params = %v, want tool web_search_exa", gotBody["params"])
+	if !ok || params["name"] != "web_search_advanced_exa" {
+		t.Errorf("params = %v, want tool web_search_advanced_exa", gotBody["params"])
 	}
 	args, ok := params["arguments"].(map[string]any)
-	if !ok || args["query"] != "hono" || args["numResults"] != float64(5) {
+	if !ok {
+		t.Fatalf("arguments missing")
+	}
+	if args["query"] != "hono" || args["numResults"] != float64(5) || args["enableHighlights"] != true {
 		t.Errorf("arguments = %v", args)
+	}
+	if args["startPublishedDate"] != "2024-01-01" || args["endPublishedDate"] != "2025-06-30" {
+		t.Errorf("date args = %v", args)
+	}
+	if args["includeDomains"] == nil || args["excludeDomains"] == nil {
+		t.Errorf("domain args = %v", args)
 	}
 	if out.Tier != "keyless" {
 		t.Errorf("tier = %q, want keyless", out.Tier)
 	}
-	if len(out.Results) != 1 {
-		t.Fatalf("results = %d, want 1 (the URL-less block must be dropped)", len(out.Results))
+	if len(out.Results) != 2 {
+		t.Fatalf("results = %d, want 2", len(out.Results))
 	}
 	got := out.Results[0]
 	if got.Title != "Hono" || got.URL != "https://hono.dev" {
 		t.Errorf("unexpected result: %+v", got)
 	}
-	if got.Snippet != "routing middleware fast web framework" {
+	if got.Snippet != "routing middleware" {
 		t.Errorf("snippet = %q", got.Snippet)
 	}
-	if got.Date != "" {
-		t.Errorf("date = %q, want empty (N/A)", got.Date)
+	if got.Date != "2026-11-30T12:00:00Z" {
+		t.Errorf("date = %q, want 2026-11-30T12:00:00Z", got.Date)
+	}
+	if got.Score == nil || *got.Score != 0.9 {
+		t.Errorf("score = %v, want 0.9", got.Score)
+	}
+	if out.Results[1].Title != "no url here" {
+		t.Errorf("URL-less entry should still map: %+v", out.Results[1])
+	}
+}
+
+// The keyless MCP channel supports the same domain and date filters as the
+// REST API, so unsupported must stay empty even without a key.
+func TestKeylessFilterSupport(t *testing.T) {
+	p := New("")
+	support := p.FilterSupport()
+	for _, name := range []string{"after", "before", "site", "exclude-site"} {
+		if !support[name] {
+			t.Errorf("filter %q should be supported keyless", name)
+		}
+	}
+	if support["lang"] {
+		t.Errorf("lang should be unsupported")
 	}
 }
 

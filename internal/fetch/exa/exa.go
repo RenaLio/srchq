@@ -15,7 +15,11 @@ import (
 
 const (
 	DefaultBaseURL = "https://api.exa.ai"
-	DefaultMCPURL  = "https://mcp.exa.ai/mcp"
+	// The hosted MCP server enables only the default tools unless an explicit
+	// ?tools= list is given, so the default URL opts in to the advanced
+	// search tool; the list also keeps web_fetch_exa for this adapter.
+	// The search adapter shares this config value.
+	DefaultMCPURL = "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa"
 
 	mcpToolFetch = "web_fetch_exa"
 	tierKeyed    = "keyed"

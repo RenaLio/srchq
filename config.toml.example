@@ -38,8 +38,9 @@
 #     申请：https://dashboard.exa.ai/api-keys（免费 $10 credits/月）
 # base_url = "https://api.exa.ai"
 #     默认：https://api.exa.ai（keyed REST 路径的端点）
-# mcp_url = "https://mcp.exa.ai/mcp"
-#     默认：https://mcp.exa.ai/mcp（keyless MCP 路径的端点，fetch/search 共用）
+# mcp_url = "https://mcp.exa.ai/mcp?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa"
+#     默认：如上（keyless MCP 路径的端点，fetch/search 共用；
+#     显式 tools 列表会替换默认工具集，自定义时务必带全）
 
 [providers.local]
 # user_agent = "chrome"

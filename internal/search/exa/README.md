@@ -3,9 +3,11 @@
 Exa Search 的 search 适配器，两条通道：
 
 - **keyed**：REST API `/search`（`x-api-key` 头，也接受 `Authorization: Bearer`）
-- **keyless**：托管 MCP 服务器（匿名、限流；REST 无 keyless，仅 MCP 通道支持），
-  工具为 `web_search_exa`，只接受 `query`/`numResults`/`objective`，
-  日期与域名过滤器在该通道不可用（结果会标注 `unsupported`）
+- **keyless**：托管 MCP 服务器的 `web_search_advanced_exa` 工具（匿名、限流；
+  REST 无 keyless，仅 MCP 通道支持）。该工具镜像 REST 的域名/日期过滤器，
+  返回结构化 JSON，需要 MCP URL 带
+  `?tools=web_search_exa,web_fetch_exa,web_search_advanced_exa` 参数
+  （默认值已含；显式 tools 列表会替换默认工具集，自定义 mcp_url 时务必带上）
 
 官方文档地址：
 
@@ -24,7 +26,7 @@ Markdown 版：
 
 ## 参数映射
 
-keyed 通道：
+keyed 通道（REST）：
 
 | CLI 过滤器 | Exa 参数 |
 | --- | --- |
@@ -34,7 +36,9 @@ keyed 通道：
 | `--site` | `includeDomains` |
 | `--exclude-site` | `excludeDomains` |
 
-keyless 通道（MCP）：全部过滤器不支持，标注 `unsupported` 后照常搜索。
+keyless 通道（MCP `web_search_advanced_exa`）：同样支持域名与日期过滤器，
+日期按工具 schema 传 `YYYY-MM-DD` 纯日期；`--lang` 不支持。
+`enableHighlights: true` 固定开启（开启后页面全文默认省略，只取 highlights）。
 
 注意事项：
 
