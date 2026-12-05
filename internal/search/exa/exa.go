@@ -54,6 +54,7 @@ type searchRequest struct {
 
 type contents struct {
 	Highlights bool `json:"highlights"`
+	Summary    bool `json:"summary"`
 }
 
 type searchResponse struct {
@@ -62,6 +63,7 @@ type searchResponse struct {
 		URL           string   `json:"url"`
 		PublishedDate string   `json:"publishedDate"`
 		Highlights    []string `json:"highlights"`
+		Summary       string   `json:"summary"`
 		Text          string   `json:"text"`
 		Score         *float64 `json:"score"`
 	} `json:"results"`
@@ -75,7 +77,7 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 	sr := searchRequest{
 		Query:      req.Query,
 		NumResults: req.Limit,
-		Contents:   contents{Highlights: true},
+		Contents:   contents{Highlights: true, Summary: true},
 	}
 	if len(req.Sites) > 0 {
 		sr.IncludeDomains = req.Sites
@@ -133,12 +135,13 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 	for _, r := range parsed.Results {
 		snippet := strings.Join(r.Highlights, " ")
 		if strings.TrimSpace(snippet) == "" {
-			snippet = r.Text
+			snippet = r.Summary
 		}
 		out = append(out, search.Result{
 			Title:   r.Title,
 			URL:     r.URL,
-			Snippet: search.Truncate(strings.TrimSpace(snippet), 4000),
+			Snippet: search.Truncate(strings.TrimSpace(snippet), search.SnippetMaxChars),
+			Summary: strings.TrimSpace(r.Summary),
 			Date:    search.NormalizeDate(r.PublishedDate),
 			Score:   r.Score,
 		})

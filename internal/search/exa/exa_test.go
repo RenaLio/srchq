@@ -24,7 +24,7 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 			t.Errorf("decode request body: %v", err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, `{"results":[{"title":"Hono","url":"https://hono.dev","publishedDate":"2026-11-30T12:00:00.000Z","highlights":["routing","middleware"]}]}`)
+		io.WriteString(w, `{"results":[{"title":"Hono","url":"https://hono.dev","publishedDate":"2026-11-30T12:00:00.000Z","highlights":["routing","middleware"],"summary":"Hono is a small web framework"}]}`)
 	}))
 	defer srv.Close()
 
@@ -49,6 +49,9 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	if !ok || contents["highlights"] != true {
 		t.Errorf("contents = %v, want highlights=true", gotBody["contents"])
 	}
+	if !ok || contents["summary"] != true {
+		t.Errorf("contents = %v, want summary=true", gotBody["contents"])
+	}
 	if len(results) != 1 {
 		t.Fatalf("results = %d, want 1", len(results))
 	}
@@ -56,8 +59,11 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	if got.Snippet != "routing middleware" {
 		t.Errorf("snippet = %q", got.Snippet)
 	}
-	if got.Date != "2026-11-30" {
-		t.Errorf("date = %q, want 2026-11-30", got.Date)
+	if got.Summary != "Hono is a small web framework" {
+		t.Errorf("summary = %q", got.Summary)
+	}
+	if got.Date != "2026-11-30T12:00:00Z" {
+		t.Errorf("date = %q, want 2026-11-30T12:00:00Z", got.Date)
 	}
 }
 

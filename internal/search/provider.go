@@ -36,6 +36,8 @@ func RequestedFilterNames(req Request) []string {
 	return names
 }
 
+// NormalizeDate converts any provider date representation into RFC3339.
+// Date-only input is normalized to midnight UTC.
 func NormalizeDate(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -50,11 +52,13 @@ func NormalizeDate(s string) string {
 		"2006-01-02",
 	} {
 		if t, err := time.Parse(layout, s); err == nil {
-			return t.Format("2006-01-02")
+			return t.Format(time.RFC3339)
 		}
 	}
 	if len(s) >= 10 {
-		return s[:10]
+		if t, err := time.Parse("2006-01-02", s[:10]); err == nil {
+			return t.Format(time.RFC3339)
+		}
 	}
 	return s
 }

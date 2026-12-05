@@ -15,12 +15,20 @@ type Request struct {
 	Raw          bool
 }
 
+// Display and payload size presets; likely to move into global config later.
+const (
+	SnippetMaxChars = 200
+	ContentMaxChars = 4000
+)
+
 type Result struct {
+	Score   *float64 `json:"score,omitempty"`
 	Title   string   `json:"title"`
 	URL     string   `json:"url"`
 	Snippet string   `json:"snippet,omitempty"`
+	Summary string   `json:"summary,omitempty"`
+	Content string   `json:"content,omitempty"`
 	Date    string   `json:"date,omitempty"`
-	Score   *float64 `json:"score,omitempty"`
 }
 
 type ProviderRun struct {

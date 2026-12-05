@@ -59,8 +59,11 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	if got.Snippet != "router matches paths" {
 		t.Errorf("snippet = %q", got.Snippet)
 	}
-	if got.Date != "2026-11-30" {
-		t.Errorf("date = %q, want 2026-11-30", got.Date)
+	if got.Date != "2026-11-30T00:00:00Z" {
+		t.Errorf("date = %q, want 2026-11-30T00:00:00Z", got.Date)
+	}
+	if got.Content != "router matches paths" {
+		t.Errorf("content = %q", got.Content)
 	}
 	if got.Score == nil || math.Abs(*got.Score-0.81) > 1e-9 {
 		t.Errorf("score = %v", got.Score)

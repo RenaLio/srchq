@@ -157,10 +157,12 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 
 	out := make([]search.Result, 0, len(parsed.Results))
 	for _, r := range parsed.Results {
+		content := strings.TrimSpace(r.Content)
 		out = append(out, search.Result{
 			Title:   r.Title,
 			URL:     r.URL,
-			Snippet: search.Truncate(strings.TrimSpace(r.Content), 4000),
+			Snippet: search.Truncate(content, search.SnippetMaxChars),
+			Content: search.Truncate(content, search.ContentMaxChars),
 			Date:    search.NormalizeDate(r.PublishedDate),
 			Score:   r.Score,
 		})

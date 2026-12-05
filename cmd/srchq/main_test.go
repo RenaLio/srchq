@@ -50,7 +50,7 @@ func TestRunEndToEndJSON(t *testing.T) {
 	if resp.Providers[1].Name != "exa" || resp.Providers[1].Attempted || resp.Providers[1].Error != "not configured" {
 		t.Fatalf("unexpected second provider: %+v", resp.Providers[1])
 	}
-	if got := resp.Providers[0].Results[0]; got.Title != "Hono" || got.Date != "2026-11-30" {
+	if got := resp.Providers[0].Results[0]; got.Title != "Hono" || got.Date != "2026-11-30T00:00:00Z" {
 		t.Errorf("unexpected result: %+v", got)
 	}
 }
