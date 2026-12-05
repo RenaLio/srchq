@@ -1,0 +1,314 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"srchq/internal/fetch"
+)
+
+func fetchMockTavily(t *testing.T, raw string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, raw)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	t.Setenv("TAVILY_API_KEY", "test-key")
+	t.Setenv("EXA_API_KEY", "")
+}
+
+func htmlServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, `<html><head><title>Local Page</title></head><body><main><p>local content</p></main></body></html>`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestFetchJSONWithTavily(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v\n%s", err, stdout.String())
+	}
+	if len(resp.Pages) != 1 || !resp.Pages[0].OK || resp.Pages[0].Source != "tavily" {
+		t.Fatalf("pages = %+v", resp.Pages)
+	}
+	if resp.Pages[0].Content != "hello" {
+		t.Errorf("page = %+v", resp.Pages[0])
+	}
+}
+
+func TestFetchHybridFallsBackToLocal(t *testing.T) {
+	site := htmlServer(t)
+	fetchMockTavily(t, fmt.Sprintf(`{"failed_results":[{"url":%q,"error":"403"}]}`, site.URL))
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", site.URL, "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	pg := resp.Pages[0]
+	if !pg.Page.OK || pg.Source != "local" {
+		t.Fatalf("page = %+v, want local", pg)
+	}
+	if pg.Page.Title != "Local Page" || !strings.Contains(pg.Page.Content, "local content") {
+		t.Errorf("page = %+v", pg)
+	}
+}
+
+func TestFetchPartialExitCode(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://ok.example","raw_content":"ok"}],"failed_results":[{"url":"https://bad.example","error":"403"}]}`)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://ok.example", "https://bad.example", "-p", "tavily", "--json"}, &stdout, &stderr)
+	if code != 4 {
+		t.Fatalf("exit = %d, want 4; stderr = %s", code, stderr.String())
+	}
+}
+
+func TestFetchLocalOnly(t *testing.T) {
+	site := htmlServer(t)
+	t.Setenv("TAVILY_API_KEY", "")
+	t.Setenv("EXA_API_KEY", "")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", site.URL, "-p", "local", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Pages[0].Source != "local" || !resp.Pages[0].OK {
+		t.Fatalf("page = %+v", resp.Pages[0])
+	}
+}
+
+func mcpMockServer(t *testing.T, raw string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, line := range strings.Split(raw, "\n") {
+			io.WriteString(w, "data: "+line+"\n")
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestFetchExaKeylessViaMCP(t *testing.T) {
+	t.Setenv("TAVILY_API_KEY", "")
+	t.Setenv("EXA_API_KEY", "")
+	t.Setenv("SRCHQ_TAVILY_URL", "http://127.0.0.1:1")
+	mcp := mcpMockServer(t, `{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"# Local-like\nURL: https://a.example\n\nexa mcp content"}]}}`)
+	t.Setenv("SRCHQ_EXA_MCP_URL", mcp.URL)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v\n%s", err, stdout.String())
+	}
+	pg := resp.Pages[0]
+	if !pg.Page.OK || pg.Source != "exa" || pg.Page.Tier != "keyless" {
+		t.Fatalf("page = %+v, want keyless exa", pg)
+	}
+	if !strings.Contains(pg.Page.Content, "exa mcp content") {
+		t.Errorf("content = %q", pg.Page.Content)
+	}
+}
+
+func TestFetchExaKeylessWholeBatchError(t *testing.T) {
+	t.Setenv("TAVILY_API_KEY", "")
+	t.Setenv("EXA_API_KEY", "")
+	mcp := mcpMockServer(t, `{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Error fetching URL(s): https://a.example: not_found"}],"isError":true}}`)
+	t.Setenv("SRCHQ_EXA_MCP_URL", mcp.URL)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "-p", "exa", "--json"}, &stdout, &stderr)
+	if code != 3 {
+		t.Fatalf("exit = %d, want 3; stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	pg := resp.Pages[0]
+	if pg.Page.OK || pg.Page.Error == "" {
+		t.Fatalf("page = %+v", pg)
+	}
+	if !strings.Contains(pg.Page.Error, "not_found") {
+		t.Errorf("error = %q", pg.Page.Error)
+	}
+}
+
+func TestFetchKeylessTavilyFirst(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"results":[{"url":"https://a.example","raw_content":"hello"}]}`)
+	}))
+	defer srv.Close()
+	t.Setenv("SRCHQ_TAVILY_URL", srv.URL)
+	t.Setenv("TAVILY_API_KEY", "")
+	t.Setenv("EXA_API_KEY", "")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	pg := resp.Pages[0]
+	if !pg.Page.OK || pg.Source != "tavily" {
+		t.Fatalf("page = %+v, want keyless tavily", pg)
+	}
+	if pg.Page.Tier != "keyless_basic" {
+		t.Errorf("tier = %q, want keyless_basic", pg.Page.Tier)
+	}
+}
+
+func TestFetchMaxCharsTruncates(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","raw_content":"hello world"}]}`)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "--max-chars", "5", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	pg := resp.Pages[0]
+	if !pg.Page.OK || pg.Page.Content != "hello" || !pg.Page.Truncated {
+		t.Fatalf("page = %+v", pg)
+	}
+}
+
+func TestFetchNoTruncationByDefault(t *testing.T) {
+	fetchMockTavily(t, `{"results":[{"url":"https://a.example","raw_content":"hello world"}]}`)
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", "https://a.example", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d", code)
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	pg := resp.Pages[0]
+	if !pg.Page.OK || pg.Page.Content != "hello world" || pg.Page.Truncated {
+		t.Fatalf("page = %+v, want full content without truncation", pg)
+	}
+}
+
+func TestFetchUserAgentFlag(t *testing.T) {
+	var gotUA string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, `<html><body><p>ok</p></body></html>`)
+	}))
+	defer srv.Close()
+	t.Setenv("TAVILY_API_KEY", "")
+	t.Setenv("EXA_API_KEY", "")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", srv.URL, "-p", "local", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	if !strings.Contains(gotUA, "Chrome/") {
+		t.Errorf("default UA = %q, want browser preset", gotUA)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = execute([]string{"fetch", srv.URL, "-p", "local", "--ua", "curl", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	if !strings.Contains(gotUA, "curl/8.9.1") {
+		t.Errorf("UA = %q, want curl preset", gotUA)
+	}
+}
+
+func TestFetchOverallTimeout(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, `<html><body><p>slow page</p></body></html>`)
+	}))
+	defer srv.Close()
+	t.Setenv("TAVILY_API_KEY", "")
+	t.Setenv("EXA_API_KEY", "")
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", srv.URL, "-p", "local", "--timeout", "10ms", "--json"}, &stdout, &stderr)
+	if code != 3 {
+		t.Fatalf("exit = %d, want 3; stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Pages[0].OK || resp.Pages[0].Error != "overall timeout" {
+		t.Fatalf("page = %+v, want overall timeout", resp.Pages[0])
+	}
+}
+
+func TestFetchRejectsBadInput(t *testing.T) {
+	args := []string{"fetch", "ftp://example.com/x"}
+	var stdout, stderr bytes.Buffer
+	if code := execute(args, &stdout, &stderr); code != 2 {
+		t.Errorf("exit = %d, want 2", code)
+	}
+
+	many := []string{"fetch"}
+	for i := 0; i < 11; i++ {
+		many = append(many, fmt.Sprintf("https://example.com/%d", i))
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := execute(many, &stdout, &stderr); code != 2 {
+		t.Errorf("too many urls: exit = %d, want 2 (stderr: %s)", code, stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := execute([]string{"fetch", "https://a.example", "--timeout", "-5s"}, &stdout, &stderr); code != 2 {
+		t.Errorf("bad timeout: exit = %d, want 2", code)
+	}
+}

@@ -1,0 +1,245 @@
+// Package config loads and validates the srchq config file. It is the only
+// place in the codebase that touches the file; callers receive a fully
+// defaulted Config and merge it with flags/env themselves.
+package config
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/BurntSushi/toml"
+)
+
+// ResolvePath returns the config file path and whether it was explicitly
+// specified (--config flag wins over SRCHQ_CONFIG over the XDG-style default).
+// The default is ~/.config/srchq/config.toml on all platforms (XDG_CONFIG_HOME
+// is honored when set).
+func ResolvePath(explicit string) (string, bool) {
+	if explicit != "" {
+		return explicit, true
+	}
+	if v := os.Getenv("SRCHQ_CONFIG"); v != "" {
+		return v, true
+	}
+	base := os.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "srchq.toml", false
+		}
+		base = filepath.Join(home, ".config")
+	}
+	return filepath.Join(base, "srchq", "config.toml"), false
+}
+
+type Config struct {
+	Providers Providers `toml:"providers"`
+	Defaults  Defaults  `toml:"defaults"`
+	Engine    Engine    `toml:"engine"`
+}
+
+type Providers struct {
+	Tavily TavilyConfig `toml:"tavily"`
+	Exa    ExaConfig    `toml:"exa"`
+	Local  LocalConfig  `toml:"local"`
+}
+
+type TavilyConfig struct {
+	Key         string `toml:"key"`
+	BaseURL     string `toml:"base_url"`
+	SearchDepth string `toml:"search_depth"`
+}
+
+type ExaConfig struct {
+	Key     string `toml:"key"`
+	BaseURL string `toml:"base_url"`
+	MCPURL  string `toml:"mcp_url"`
+}
+
+type LocalConfig struct {
+	UserAgent    string `toml:"user_agent"`
+	AllowPrivate *bool  `toml:"allow_private"`
+}
+
+type Defaults struct {
+	SearchLimit int      `toml:"search_limit"`
+	SearchOrder []string `toml:"search_order"`
+	FetchOrder  []string `toml:"fetch_order"`
+}
+
+type Engine struct {
+	SearchTimeout string `toml:"search_timeout"`
+	FetchTimeout  string `toml:"fetch_timeout"`
+	Concurrency   int    `toml:"concurrency"`
+}
+
+var validSearchDepths = map[string]bool{
+	"basic": true, "advanced": true, "fast": true, "ultra-fast": true,
+}
+
+// Load reads the TOML file at path. A missing file yields the built-in
+// defaults; parse or validation errors are returned. Unknown keys are
+// rejected so typos never silently do nothing.
+func Load(path string) (*Config, error) {
+	cfg := DefaultConfig()
+
+	md, err := toml.DecodeFile(path, cfg)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return cfg, nil
+		}
+		return nil, err
+	}
+	if undecoded := md.Undecoded(); len(undecoded) > 0 {
+		names := make([]string, 0, len(undecoded))
+		for _, k := range undecoded {
+			names = append(names, k.String())
+		}
+		return nil, fmt.Errorf("unknown config keys: %s", strings.Join(names, ", "))
+	}
+	if err := cfg.validate(); err != nil {
+		return nil, err
+	}
+	cfg.fillDefaults()
+	return cfg, nil
+}
+
+func DefaultConfig() *Config {
+	t := true
+	cfg := &Config{
+		Defaults: Defaults{
+			SearchLimit: 10,
+			SearchOrder: []string{"tavily", "exa"},
+			FetchOrder:  []string{"tavily", "exa", "local"},
+		},
+		Engine: Engine{
+			SearchTimeout: "90s",
+			FetchTimeout:  "90s",
+			Concurrency:   4,
+		},
+	}
+	cfg.Providers.Local.AllowPrivate = &t
+	return cfg
+}
+
+func (c *Config) validate() error {
+	if c.Defaults.SearchLimit < 0 {
+		return fmt.Errorf("defaults.search_limit must be >= 0")
+	}
+	if c.Engine.Concurrency < 0 {
+		return fmt.Errorf("engine.concurrency must be >= 0")
+	}
+	for name, v := range map[string]string{
+		"engine.search_timeout": c.Engine.SearchTimeout,
+		"engine.fetch_timeout":  c.Engine.FetchTimeout,
+	} {
+		if v != "" {
+			if _, err := time.ParseDuration(v); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+		}
+	}
+	if d := c.Providers.Tavily.SearchDepth; d != "" && !validSearchDepths[d] {
+		return fmt.Errorf("providers.tavily.search_depth %q (want basic, advanced, fast or ultra-fast)", d)
+	}
+	return nil
+}
+
+func (c *Config) fillDefaults() {
+	if c.Defaults.SearchLimit == 0 {
+		c.Defaults.SearchLimit = 10
+	}
+	if len(c.Defaults.SearchOrder) == 0 {
+		c.Defaults.SearchOrder = []string{"tavily", "exa"}
+	}
+	if len(c.Defaults.FetchOrder) == 0 {
+		c.Defaults.FetchOrder = []string{"tavily", "exa", "local"}
+	}
+	if c.Engine.SearchTimeout == "" {
+		c.Engine.SearchTimeout = "90s"
+	}
+	if c.Engine.FetchTimeout == "" {
+		c.Engine.FetchTimeout = "90s"
+	}
+	if c.Engine.Concurrency == 0 {
+		c.Engine.Concurrency = 4
+	}
+	if c.Providers.Local.AllowPrivate == nil {
+		t := true
+		c.Providers.Local.AllowPrivate = &t
+	}
+}
+
+const initTemplate = `# srchq configuration. Docs: srchq config (show effective values, keys redacted)
+#
+# All keys are commented out on purpose: uncomment and fill in to upgrade
+# from keyless (free, rate-limited) to keyed access. Leaving them commented
+# keeps the keyless fallback working.
+
+[providers.tavily]
+# key = "tvly-xxx"
+# base_url = "https://api.tavily.com"
+# search_depth = "advanced"      # basic | advanced | fast | ultra-fast
+
+[providers.exa]
+# key = "exa-xxx"
+# base_url = "https://api.exa.ai"
+# mcp_url = "https://mcp.exa.ai/mcp"
+
+[providers.local]
+# user_agent = "chrome"          # chrome | curl | srchq | <custom>
+# allow_private = true           # false = block internal URLs (for gateways)
+
+[defaults]
+search_limit = 10
+search_order = ["tavily", "exa"]
+fetch_order = ["tavily", "exa", "local"]
+
+[engine]
+search_timeout = "90s"
+fetch_timeout = "90s"
+concurrency = 4
+`
+
+// InitFile writes the template to path. It fails if the file exists.
+func InitFile(path string) error {
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("config file already exists: %s", path)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(initTemplate), 0o600)
+}
+
+// Redacted returns a copy with every key masked for display.
+func (c *Config) Redacted() *Config {
+	out := *c
+	mask := func(k string) string {
+		if k == "" {
+			return ""
+		}
+		r := []rune(k)
+		if len(r) <= 5 {
+			return "***REDACTED***"
+		}
+		return string(r[:5]) + "***REDACTED***"
+	}
+	out.Providers = Providers{
+		Tavily: TavilyConfig{
+			Key:         mask(c.Providers.Tavily.Key),
+			BaseURL:     c.Providers.Tavily.BaseURL,
+			SearchDepth: c.Providers.Tavily.SearchDepth,
+		},
+		Exa: ExaConfig{
+			Key:     mask(c.Providers.Exa.Key),
+			BaseURL: c.Providers.Exa.BaseURL,
+			MCPURL:  c.Providers.Exa.MCPURL,
+		},
+		Local: c.Providers.Local,
+	}
+	return &out
+}

@@ -1,0 +1,136 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeTemp(t *testing.T, content string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestLoadMissingFileYieldsDefaults(t *testing.T) {
+	cfg, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Defaults.SearchLimit != 10 {
+		t.Errorf("search_limit = %d, want 10", cfg.Defaults.SearchLimit)
+	}
+	if cfg.Engine.SearchTimeout != "90s" || cfg.Engine.FetchTimeout != "90s" || cfg.Engine.Concurrency != 4 {
+		t.Errorf("engine defaults not filled: %+v", cfg.Engine)
+	}
+	if cfg.Providers.Local.AllowPrivate == nil || !*cfg.Providers.Local.AllowPrivate {
+		t.Errorf("allow_private = %v", cfg.Providers.Local.AllowPrivate)
+	}
+}
+
+func TestLoadParsesAndFillsDefaults(t *testing.T) {
+	p := writeTemp(t, `
+[providers.tavily]
+key = "tvly-file"
+search_depth = "advanced"
+
+[defaults]
+search_limit = 3
+`)
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Providers.Tavily.Key != "tvly-file" {
+		t.Errorf("key = %q", cfg.Providers.Tavily.Key)
+	}
+	if cfg.Providers.Tavily.SearchDepth != "advanced" {
+		t.Errorf("search_depth = %q", cfg.Providers.Tavily.SearchDepth)
+	}
+	if cfg.Defaults.SearchLimit != 3 {
+		t.Errorf("search_limit = %d, want 3", cfg.Defaults.SearchLimit)
+	}
+	if cfg.Engine.Concurrency != 4 {
+		t.Errorf("concurrency = %d, want default 4", cfg.Engine.Concurrency)
+	}
+}
+
+func TestLoadRejectsUnknownKeys(t *testing.T) {
+	p := writeTemp(t, `
+[defaults]
+defalut = 1
+`)
+	_, err := Load(p)
+	if err == nil || !strings.Contains(err.Error(), "unknown config keys") {
+		t.Fatalf("err = %v, want unknown keys error", err)
+	}
+}
+
+func TestLoadValidatesSearchDepth(t *testing.T) {
+	p := writeTemp(t, `
+[providers.tavily]
+search_depth = "deep"
+`)
+	_, err := Load(p)
+	if err == nil || !strings.Contains(err.Error(), "search_depth") {
+		t.Fatalf("err = %v, want search_depth validation error", err)
+	}
+}
+
+func TestLoadValidatesTimeout(t *testing.T) {
+	p := writeTemp(t, `
+[engine]
+fetch_timeout = "soon"
+`)
+	_, err := Load(p)
+	if err == nil || !strings.Contains(err.Error(), "engine.fetch_timeout") {
+		t.Fatalf("err = %v, want timeout validation error", err)
+	}
+}
+
+func TestResolvePathPrecedence(t *testing.T) {
+	t.Setenv("SRCHQ_CONFIG", "")
+	p, explicit := ResolvePath("/tmp/flag.toml")
+	if !explicit || p != "/tmp/flag.toml" {
+		t.Errorf("flag: p = %q explicit = %v", p, explicit)
+	}
+
+	t.Setenv("SRCHQ_CONFIG", "/tmp/env.toml")
+	p, explicit = ResolvePath("")
+	if !explicit || p != "/tmp/env.toml" {
+		t.Errorf("env: p = %q explicit = %v", p, explicit)
+	}
+
+	t.Setenv("SRCHQ_CONFIG", "")
+	p, explicit = ResolvePath("")
+	if explicit || !strings.HasSuffix(p, filepath.Join("srchq", "config.toml")) &&
+		!strings.Contains(p, "srchq") {
+		t.Errorf("default: p = %q explicit = %v", p, explicit)
+	}
+}
+
+func TestInitFileFailsWhenExists(t *testing.T) {
+	p := writeTemp(t, "already here")
+	if err := InitFile(p); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("err = %v, want already-exists error", err)
+	}
+}
+
+func TestRedactedMasksKeys(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Providers.Tavily.Key = "tvly-secret-key"
+	out := cfg.Redacted()
+	if strings.Contains(out.Providers.Tavily.Key, "secret") {
+		t.Errorf("redacted key leaks secret: %q", out.Providers.Tavily.Key)
+	}
+	if !strings.HasSuffix(out.Providers.Tavily.Key, "***REDACTED***") {
+		t.Errorf("redacted key = %q", out.Providers.Tavily.Key)
+	}
+	if cfg.Providers.Tavily.Key != "tvly-secret-key" {
+		t.Errorf("original config mutated")
+	}
+}

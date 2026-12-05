@@ -1,0 +1,209 @@
+package fetch
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+)
+
+type fakeProvider struct {
+	name       string
+	configured bool
+	pages      []Page
+	err        error
+	calls      int
+	gotURLs    []string
+}
+
+func (f *fakeProvider) Name() string     { return f.name }
+func (f *fakeProvider) Configured() bool { return f.configured }
+func (f *fakeProvider) Fetch(ctx context.Context, urls []string, maxChars int) ([]Page, error) {
+	f.calls++
+	f.gotURLs = append(f.gotURLs, urls...)
+	if f.err != nil {
+		return nil, f.err
+	}
+	var out []Page
+	for _, u := range urls {
+		for _, pg := range f.pages {
+			if pg.URL == u {
+				out = append(out, pg)
+			}
+		}
+	}
+	return out, nil
+}
+
+func providers(ps ...Provider) []Provider {
+	return ps
+}
+
+func TestFetchFallsBackPerURL(t *testing.T) {
+	tavily := &fakeProvider{
+		name: "tavily", configured: true,
+		pages: []Page{
+			{URL: "u1", OK: true, Content: "a"},
+			{URL: "u2", OK: false, Error: "403"},
+		},
+	}
+	exa := &fakeProvider{name: "exa", configured: true, pages: []Page{{URL: "u2", OK: true, Content: "b"}}}
+	local := &fakeProvider{name: "local", configured: true, pages: []Page{{URL: "u2", OK: true, Content: "c"}}}
+
+	resp, err := New(providers(tavily, exa, local)).Fetch(context.Background(), []string{"u1", "u2"}, 0, nil, "", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.Pages) != 2 {
+		t.Fatalf("pages = %d, want 2", len(resp.Pages))
+	}
+	if resp.Pages[0].Source != "tavily" || resp.Pages[0].Page.Content != "a" {
+		t.Errorf("page 0 = %+v", resp.Pages[0])
+	}
+	if resp.Pages[1].Source != "exa" || resp.Pages[1].Page.Content != "b" {
+		t.Errorf("page 1 = %+v", resp.Pages[1])
+	}
+	if local.calls != 0 {
+		t.Errorf("local calls = %d, want 0", local.calls)
+	}
+}
+
+func TestFetchWholeCallErrorFallsThrough(t *testing.T) {
+	tavily := &fakeProvider{name: "tavily", configured: true, err: errors.New("HTTP 500")}
+	exa := &fakeProvider{name: "exa", configured: true, pages: []Page{{URL: "u1", OK: true, Content: "b"}}}
+	local := &fakeProvider{name: "local", configured: true}
+
+	resp, err := New(providers(tavily, exa, local)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !resp.Pages[0].Page.OK || resp.Pages[0].Source != "exa" {
+		t.Fatalf("page = %+v, want exa", resp.Pages[0])
+	}
+	if len(resp.Pages[0].Attempts) != 2 {
+		t.Fatalf("attempts = %d, want 2", len(resp.Pages[0].Attempts))
+	}
+	if resp.Pages[0].Attempts[0].Error != "HTTP 500" {
+		t.Errorf("first attempt = %+v", resp.Pages[0].Attempts[0])
+	}
+}
+
+func TestFetchAllFail(t *testing.T) {
+	tavily := &fakeProvider{name: "tavily", configured: true, pages: []Page{{URL: "u1", OK: false, Error: "403"}}}
+	exa := &fakeProvider{name: "exa", configured: true, pages: []Page{{URL: "u1", OK: false, Error: "404"}}}
+	local := &fakeProvider{name: "local", configured: true, pages: []Page{{URL: "u1", OK: false, Error: "timeout"}}}
+
+	resp, err := New(providers(tavily, exa, local)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.Pages[0].Page.OK {
+		t.Fatalf("page should have failed: %+v", resp.Pages[0])
+	}
+	if resp.Pages[0].Page.Error != "timeout" {
+		t.Errorf("error = %q, want last attempted error", resp.Pages[0].Page.Error)
+	}
+}
+
+func TestFetchNotReturnedIsRetried(t *testing.T) {
+	tavily := &fakeProvider{name: "tavily", configured: true, pages: []Page{}}
+	local := &fakeProvider{name: "local", configured: true, pages: []Page{{URL: "u1", OK: true, Content: "x"}}}
+
+	resp, err := New(providers(tavily, local)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.Pages[0].Source != "local" {
+		t.Fatalf("page = %+v, want local", resp.Pages[0])
+	}
+}
+
+func TestFetchCapsAtMaxTryProviderNum(t *testing.T) {
+	prov := func(name string) *fakeProvider {
+		return &fakeProvider{
+			name: name, configured: true,
+			pages: []Page{{URL: "u1", OK: false, Error: "failed on " + name}},
+		}
+	}
+	f1, f2, f3, f4 := prov("a"), prov("b"), prov("c"), prov("d")
+
+	resp, err := New(providers(f1, f2, f3, f4)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if f1.calls != 1 || f2.calls != 1 || f3.calls != 1 {
+		t.Errorf("first three should be attempted once each")
+	}
+	if f4.calls != 0 {
+		t.Errorf("fourth provider calls = %d, want 0 (cap = %d)", f4.calls, maxTryProviderNum)
+	}
+	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "failed on c" {
+		t.Fatalf("page = %+v, want error from the third provider", resp.Pages[0])
+	}
+	if len(resp.Pages[0].Attempts) != 3 {
+		t.Errorf("attempts = %d, want 3", len(resp.Pages[0].Attempts))
+	}
+}
+
+func TestFetchProviderCapCountsSlotsNotAttempts(t *testing.T) {
+	a := &fakeProvider{name: "a", configured: false}
+	b := &fakeProvider{name: "b", configured: false}
+	c := &fakeProvider{name: "c", configured: false}
+	d := &fakeProvider{name: "d", configured: true, pages: []Page{{URL: "u1", OK: true, Content: "x"}}}
+
+	resp, err := New(providers(a, b, c, d)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if d.calls != 0 {
+		t.Errorf("fourth provider calls = %d, want 0 (cap counts slots by position, not attempts)", d.calls)
+	}
+	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "not configured" {
+		t.Fatalf("page = %+v", resp.Pages[0])
+	}
+}
+
+func TestFetchFewerProvidersThanCap(t *testing.T) {
+	local := &fakeProvider{name: "local", configured: true, pages: []Page{{URL: "u1", OK: false, Error: "timeout"}}}
+
+	resp, err := New(providers(local)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "timeout" {
+		t.Fatalf("single provider: page = %+v", resp.Pages[0])
+	}
+
+	tavily := &fakeProvider{name: "tavily", configured: false}
+	resp, err = New(providers(tavily, local)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.Pages[0].Attempts) != 2 {
+		t.Fatalf("attempts = %d, want 2", len(resp.Pages[0].Attempts))
+	}
+	if resp.Pages[0].Attempts[0].Error != "not configured" || resp.Pages[0].Attempts[1].Error != "timeout" {
+		t.Errorf("attempts = %+v", resp.Pages[0].Attempts)
+	}
+}
+
+func TestFetchSingleNotConfigured(t *testing.T) {
+	tavily := &fakeProvider{name: "tavily", configured: false}
+
+	resp, err := New(providers(tavily)).Fetch(context.Background(), []string{"u1"}, 0, nil, "tavily", false)
+	if !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("err = %v, want ErrNotConfigured", err)
+	}
+	if len(resp.Pages) != 1 || resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "not configured" {
+		t.Fatalf("pages = %+v", resp.Pages)
+	}
+}
+
+func TestFetchUnknownProvider(t *testing.T) {
+	_, err := New(providers(&fakeProvider{name: "tavily", configured: true})).Fetch(
+		context.Background(), []string{"u1"}, 0, nil, "nope", false,
+	)
+	if err == nil || !strings.Contains(err.Error(), "unknown provider") {
+		t.Fatalf("err = %v", err)
+	}
+}

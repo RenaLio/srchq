@@ -1,0 +1,72 @@
+# srchq 配置文件示例（模板）
+#
+# 本文件的所有字段都是可选的：整份文件可以不存在，省略的字段一律使用
+# 「# 默认」标注的内置默认值。想修改某项，取消注释并填值即可。
+#
+# 使用方法：
+#   1. 复制到配置路径：srchq config path（打印具体位置）
+#      三平台统一  ~/.config/srchq/config.toml
+#      （~ 为用户主目录；Windows 即 C:\Users\<you>\.config\srchq\config.toml）
+#      或用环境变量 SRCHQ_CONFIG / --config flag 指定任意路径
+#   2. 或者直接运行 srchq config init 生成本模板
+#
+# 优先级：CLI flag > 环境变量 > 本文件 > 内置默认值
+# 注意：key 是明文存储。CI/容器请用环境变量（TAVILY_API_KEY、EXA_API_KEY），
+#       它们优先于本文件。srchq config 输出时会脱敏。
+# 未知键会导致报错（防止拼错键静默失效）。
+#
+# 没有必填项：不配 key 时，search/extract 走 Tavily keyless 匿名调用，
+# fetch 兜底到本地直连，全链路零配置可用。
+
+[providers.tavily]
+# key = "tvly-xxx"
+#     默认：无（keyless 匿名调用，免费但有限流）
+#     申请：https://app.tavily.com（免费 1000 credits/月）
+# base_url = "https://api.tavily.com"
+#     默认：https://api.tavily.com（自托管/网关时覆盖）
+# search_depth = "basic"
+#     默认：basic
+#     可选：basic | advanced | fast | ultra-fast
+#     （advanced 消耗 2 credits/次；keyless 不计 credits）
+
+[providers.exa]
+# key = "exa-xxx"
+#     默认：无（fetch 走托管 MCP 匿名调用，免费但有限流）
+#     申请：https://dashboard.exa.ai/api-keys（免费 $10 credits/月）
+# base_url = "https://api.exa.ai"
+#     默认：https://api.exa.ai（keyed REST 路径的端点）
+# mcp_url = "https://mcp.exa.ai/mcp"
+#     默认：https://mcp.exa.ai/mcp（keyless MCP 路径的端点）
+
+[providers.local]
+# user_agent = "chrome"
+#     默认：chrome（按运行平台生成对应的 Chrome UA）
+#     可选：chrome | curl | srchq | 任意自定义串
+# allow_private = true
+#     默认：true（允许抓取内网地址——本地 CLI 的设计）
+#     gateway 部署必须设 false（SSRF，见 M6 说明；guard 随触发实现）
+
+[defaults]
+# search_limit = 10
+#     默认：10（search 向每个 provider 请求的条数；flag -n 优先于这里；
+#     fetch 不用 limit——URL 个数即批量，长度由 --max-chars 控制）
+# search_order = ["tavily", "exa"]
+#     默认：["tavily", "exa"]
+#     名单即降级顺序；未知名字报错；只取前 maxTryProviderNum(3) 家
+# fetch_order = ["tavily", "exa", "local"]
+#     默认：["tavily", "exa", "local"]
+#     同上；tavily/exa 无 key 时自动走 keyless，local 是最终兜底
+
+[engine]
+# search_timeout = "90s"
+#     默认：90s（search 整体超时）
+# fetch_timeout = "90s"
+#     默认：90s（fetch 整体超时；flag --timeout 优先于这里）
+# concurrency = 4
+#     默认：4（local provider 的抓取并发数）
+
+# 环境变量（优先级高于本文件）：
+#   TAVILY_API_KEY / EXA_API_KEY        覆盖上面对应的 key
+#   SRCHQ_TAVILY_URL / SRCHQ_EXA_URL    覆盖 REST 端点
+#   SRCHQ_EXA_MCP_URL                   覆盖 Exa MCP 端点
+#   SRCHQ_CONFIG                        覆盖本文件路径
