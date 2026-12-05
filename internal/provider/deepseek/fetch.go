@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/fetch"
 )
 
 // minDomainGap paces requests to the same host: DeepSeek applies an

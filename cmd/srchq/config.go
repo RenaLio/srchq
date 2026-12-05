@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"srchq/internal/config"
+	"github.com/RenaLio/srchq/internal/config"
 )
 
 func newConfigCmd() *cobra.Command {

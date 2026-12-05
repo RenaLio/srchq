@@ -16,8 +16,8 @@ import (
 	"github.com/JohannesKaufmann/html-to-markdown"
 	"github.com/go-shiori/go-readability"
 
-	"srchq/internal/fetch"
-	"srchq/internal/pool"
+	"github.com/RenaLio/srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/pool"
 )
 
 const (
@@ -69,7 +69,7 @@ func UserAgentFor(name string) string {
 	case "curl":
 		return "curl/8.9.1"
 	case "srchq":
-		return "srchq/0.0.1"
+		return "github.com/RenaLio/srchq/0.0.1"
 	}
 	return name
 }

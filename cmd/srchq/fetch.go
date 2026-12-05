@@ -11,10 +11,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"srchq/internal/config"
-	"srchq/internal/fetch"
-	"srchq/internal/output"
-	"srchq/internal/provider/local"
+	"github.com/RenaLio/srchq/internal/config"
+	"github.com/RenaLio/srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/output"
+	"github.com/RenaLio/srchq/internal/provider/local"
 )
 
 const maxFetchURLs = 10

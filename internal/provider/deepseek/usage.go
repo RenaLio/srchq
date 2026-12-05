@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"srchq/internal/usage"
+	"github.com/RenaLio/srchq/internal/usage"
 )
 
 type balanceResponse struct {

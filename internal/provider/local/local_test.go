@@ -173,7 +173,7 @@ func TestFetchUserAgentPresets(t *testing.T) {
 		{"", "Chrome/"},
 		{"chrome", "Chrome/"},
 		{"curl", "curl/8.9.1"},
-		{"srchq", "srchq/0.0.1"},
+		{"srchq", "github.com/RenaLio/srchq/0.0.1"},
 		{"CustomAgent/9.9", "CustomAgent/9.9"},
 	}
 	for _, tc := range cases {

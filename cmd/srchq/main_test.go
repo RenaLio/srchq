@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 // keylessOffline / exaOffline 把 keyless 通道指向不可达地址，测试与真实

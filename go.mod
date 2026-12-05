@@ -1,4 +1,4 @@
-module srchq
+module github.com/RenaLio/srchq
 
 go 1.27
 

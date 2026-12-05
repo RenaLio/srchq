@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 const version = "0.0.1"

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"srchq/internal/fetch"
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 func writeConfig(t *testing.T, content string) {

@@ -10,9 +10,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
-	"srchq/internal/config"
-	"srchq/internal/fetch"
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/config"
+	"github.com/RenaLio/srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 func newMCPCmd() *cobra.Command {

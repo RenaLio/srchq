@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 func writeFile(path string, write func(io.Writer) error) error {

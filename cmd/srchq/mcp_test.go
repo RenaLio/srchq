@@ -11,8 +11,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"srchq/internal/config"
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/config"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 // mcpTavilyMock 一个 mock 同时服务 /search 与 /extract——MCP 里的 search

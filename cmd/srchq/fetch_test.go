@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"srchq/internal/fetch"
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 func fetchMockTavily(t *testing.T, raw string) {

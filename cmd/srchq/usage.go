@@ -10,8 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"srchq/internal/config"
-	"srchq/internal/usage"
+	"github.com/RenaLio/srchq/internal/config"
+	"github.com/RenaLio/srchq/internal/usage"
 )
 
 const usageBarWidth = 20

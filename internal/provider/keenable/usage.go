@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"srchq/internal/usage"
+	"github.com/RenaLio/srchq/internal/usage"
 )
 
 type billingResponse struct {

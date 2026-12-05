@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/fetch"
 )
 
 // FetchJSONFile writes the JSON payload to path.

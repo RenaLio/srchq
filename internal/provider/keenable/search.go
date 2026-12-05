@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 type searchRequest struct {

@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/fetch"
 )
 
 // Fetch consumes remote quota (keyed credits or keyless shared pool).

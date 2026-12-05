@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {

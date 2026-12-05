@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"strings"
 
-	"srchq/internal/fetch"
-	"srchq/internal/pool"
+	"github.com/RenaLio/srchq/internal/fetch"
+	"github.com/RenaLio/srchq/internal/pool"
 )
 
 // Presets likely to move into the global config later.

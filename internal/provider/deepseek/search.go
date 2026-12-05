@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 type searchRequest struct {

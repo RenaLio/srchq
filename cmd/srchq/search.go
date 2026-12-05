@@ -12,13 +12,13 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"srchq/internal/config"
-	"srchq/internal/output"
-	"srchq/internal/provider/deepseek"
-	"srchq/internal/provider/exa"
-	"srchq/internal/provider/keenable"
-	"srchq/internal/provider/tavily"
-	"srchq/internal/search"
+	"github.com/RenaLio/srchq/internal/config"
+	"github.com/RenaLio/srchq/internal/output"
+	"github.com/RenaLio/srchq/internal/provider/deepseek"
+	"github.com/RenaLio/srchq/internal/provider/exa"
+	"github.com/RenaLio/srchq/internal/provider/keenable"
+	"github.com/RenaLio/srchq/internal/provider/tavily"
+	"github.com/RenaLio/srchq/internal/search"
 )
 
 // validSearchProvider lists the providers the search CLI can address.
