@@ -55,6 +55,9 @@ func (p *Provider) Name() string { return "tavily" }
 
 func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
 
+// Fetch consumes remote quota (keyed credits or keyless shared pool).
+func (p *Provider) Metered() bool { return true }
+
 // depth returns the effective extract depth, falling back to the preset
 // when the field is left empty.
 func (p *Provider) depth() string {

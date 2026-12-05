@@ -85,6 +85,9 @@ type Engine struct {
 	SearchTimeout string `toml:"search_timeout"`
 	FetchTimeout  string `toml:"fetch_timeout"`
 	Concurrency   int    `toml:"concurrency"`
+	// MaxTryFetchProviders caps the metered (remote) providers a single
+	// fetch may try; local never counts toward the cap. 0 = default 3.
+	MaxTryFetchProviders int `toml:"max_try_fetch_providers"`
 }
 
 var validSearchDepths = map[string]bool{
@@ -131,9 +134,10 @@ func DefaultConfig() *Config {
 			FetchOrder:  []string{"exa", "keenable", "tavily", "local"},
 		},
 		Engine: Engine{
-			SearchTimeout: "90s",
-			FetchTimeout:  "90s",
-			Concurrency:   4,
+			SearchTimeout:        "90s",
+			FetchTimeout:         "90s",
+			Concurrency:          4,
+			MaxTryFetchProviders: 3,
 		},
 	}
 	cfg.Providers.Local.AllowPrivate = &t
@@ -185,6 +189,9 @@ func (c *Config) fillDefaults() {
 	if c.Engine.Concurrency == 0 {
 		c.Engine.Concurrency = 4
 	}
+	if c.Engine.MaxTryFetchProviders == 0 {
+		c.Engine.MaxTryFetchProviders = 3
+	}
 	if c.Providers.Local.AllowPrivate == nil {
 		t := true
 		c.Providers.Local.AllowPrivate = &t
@@ -220,6 +227,7 @@ fetch_order = ["exa", "keenable", "tavily", "local"]
 search_timeout = "90s"
 fetch_timeout = "90s"
 concurrency = 4
+max_try_fetch_providers = 3
 `
 
 // InitFile writes the template to path. It fails if the file exists.

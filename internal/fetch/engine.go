@@ -8,7 +8,11 @@ import (
 	"time"
 )
 
-const maxTryProviderNum = 4
+// defaultMaxTryProviders caps how many metered (remote) providers a single
+// Fetch may try; the config key max_try_fetch_providers overrides it.
+// Non-metered providers (local) never count toward the cap, so the
+// "local as last resort" guarantee holds no matter how long the chain is.
+const defaultMaxTryProviders = 3
 
 // pdfUnsupported is the honest-failure error for PDF URLs that no provider
 // in the chain can handle.
@@ -39,6 +43,8 @@ func rejectPDFMagic(pages []Page) {
 
 type Engine struct {
 	providers []Provider
+	// MaxTryProviders overrides defaultMaxTryProviders; 0 uses the default.
+	MaxTryProviders int
 }
 
 func New(providers []Provider) *Engine {
@@ -71,15 +77,19 @@ func (e *Engine) Fetch(ctx context.Context, urls []string, maxChars int, order [
 	}
 	remaining := len(urls) - failUnhandledPDFs(items, chainSupportsPDF(providers))
 
-	// maxTryProviderNum 按实际尝试的可用 provider 计数；
-	// 未配置（不可行）的跳过，不占名额。
+	// 计量型 provider（消耗远程配额）按实际尝试计数，超过 cap 的静默跳过；
+	// 非计量 provider（local）不占名额，永远可试——"最终兜底"是结构保证。
+	capCount := e.MaxTryProviders
+	if capCount <= 0 {
+		capCount = defaultMaxTryProviders
+	}
 	attempted := 0
 	for _, p := range providers {
 		if remaining == 0 {
 			break
 		}
-		if attempted >= maxTryProviderNum {
-			break
+		if p.Metered() && attempted >= capCount {
+			continue
 		}
 		if !p.Configured() {
 			for _, t := range items {
@@ -91,7 +101,9 @@ func (e *Engine) Fetch(ctx context.Context, urls []string, maxChars int, order [
 			}
 			continue
 		}
-		attempted++
+		if p.Metered() {
+			attempted++
+		}
 
 		pending := pendingURLs(items)
 		if len(pending) == 0 {

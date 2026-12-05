@@ -82,6 +82,10 @@ func (p *Provider) Configured() bool { return true }
 // rejects application/pdf before any download.
 func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
 
+// Local fetch runs on the caller's machine and burns no remote quota, so
+// it never counts toward the engine's max-try cap.
+func (p *Provider) Metered() bool { return false }
+
 func (p *Provider) Fetch(ctx context.Context, urls []string, maxChars int) ([]fetch.Page, error) {
 	pages := make([]fetch.Page, len(urls))
 	workers := p.Concurrency

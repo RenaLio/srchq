@@ -10,6 +10,7 @@ import (
 type fakeProvider struct {
 	name        string
 	configured  bool
+	metered     bool
 	pages       []Page
 	err         error
 	calls       int
@@ -19,6 +20,7 @@ type fakeProvider struct {
 
 func (f *fakeProvider) Name() string     { return f.name }
 func (f *fakeProvider) Configured() bool { return f.configured }
+func (f *fakeProvider) Metered() bool    { return f.metered }
 func (f *fakeProvider) SupportsPDF() bool {
 	return f.supportsPDF
 }
@@ -125,7 +127,7 @@ func TestFetchNotReturnedIsRetried(t *testing.T) {
 func TestFetchCapsAtMaxTryProviderNum(t *testing.T) {
 	prov := func(name string) *fakeProvider {
 		return &fakeProvider{
-			name: name, configured: true,
+			name: name, configured: true, metered: true,
 			pages: []Page{{URL: "u1", OK: false, Error: "failed on " + name}},
 		}
 	}
@@ -135,25 +137,51 @@ func TestFetchCapsAtMaxTryProviderNum(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if f1.calls != 1 || f2.calls != 1 || f3.calls != 1 || f4.calls != 1 {
-		t.Errorf("first four should be attempted once each")
+	if f1.calls != 1 || f2.calls != 1 || f3.calls != 1 {
+		t.Errorf("first three metered providers should be attempted once each")
 	}
-	if f5.calls != 0 {
-		t.Errorf("fifth provider calls = %d, want 0 (cap = %d)", f5.calls, maxTryProviderNum)
+	if f4.calls != 0 || f5.calls != 0 {
+		t.Errorf("beyond-cap provider calls = %d/%d, want 0/0 (cap = %d)", f4.calls, f5.calls, defaultMaxTryProviders)
 	}
-	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "failed on d" {
-		t.Fatalf("page = %+v, want error from the fourth provider", resp.Pages[0])
+	if resp.Pages[0].Page.OK || resp.Pages[0].Page.Error != "failed on c" {
+		t.Fatalf("page = %+v, want error from the third provider", resp.Pages[0])
 	}
-	if len(resp.Pages[0].Attempts) != 4 {
-		t.Errorf("attempts = %d, want 4", len(resp.Pages[0].Attempts))
+	if len(resp.Pages[0].Attempts) != 3 {
+		t.Errorf("attempts = %d, want 3", len(resp.Pages[0].Attempts))
+	}
+}
+
+// The whole point of the metered/non-metered split: a local-style provider
+// stays reachable no matter how many metered providers burned the cap.
+func TestFetchNonMeteredBeyondCapStillRuns(t *testing.T) {
+	prov := func(name string) *fakeProvider {
+		return &fakeProvider{name: name, configured: true, metered: true,
+			pages: []Page{{URL: "u1", OK: false, Error: "failed on " + name}}}
+	}
+	m1, m2, m3 := prov("a"), prov("b"), prov("c")
+	local := &fakeProvider{name: "local", configured: true,
+		pages: []Page{{URL: "u1", OK: true, Content: "local saves the day"}}}
+
+	resp, err := New(providers(m1, m2, m3, local)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if m1.calls != 1 || m2.calls != 1 || m3.calls != 1 {
+		t.Errorf("first three metered providers should be attempted")
+	}
+	if local.calls != 1 {
+		t.Errorf("non-metered provider must run beyond the cap: calls = %d", local.calls)
+	}
+	if !resp.Pages[0].Page.OK || resp.Pages[0].Page.Content != "local saves the day" || resp.Pages[0].Source != "local" {
+		t.Fatalf("page = %+v, want ok from local beyond the cap", resp.Pages[0])
 	}
 }
 
 func TestFetchCapSkipsUnconfiguredWithoutConsumingQuota(t *testing.T) {
-	a := &fakeProvider{name: "a", configured: false}
-	b := &fakeProvider{name: "b", configured: false}
-	c := &fakeProvider{name: "c", configured: false}
-	d := &fakeProvider{name: "d", configured: true, pages: []Page{{URL: "u1", OK: true, Content: "x"}}}
+	a := &fakeProvider{name: "a", configured: false, metered: true}
+	b := &fakeProvider{name: "b", configured: false, metered: true}
+	c := &fakeProvider{name: "c", configured: false, metered: true}
+	d := &fakeProvider{name: "d", configured: true, metered: true, pages: []Page{{URL: "u1", OK: true, Content: "x"}}}
 
 	resp, err := New(providers(a, b, c, d)).Fetch(context.Background(), []string{"u1"}, 0, nil, "", true)
 	if err != nil {

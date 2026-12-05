@@ -86,6 +86,30 @@ func TestFetchHybridFallsBackToLocal(t *testing.T) {
 	}
 }
 
+func TestFetchMaxTryFromConfig(t *testing.T) {
+	writeConfig(t, `
+[engine]
+max_try_fetch_providers = 1
+`)
+	site := htmlServer(t)
+	fetchMockTavily(t, fmt.Sprintf(`{"failed_results":[{"url":%q,"error":"403"}]}`, site.URL))
+
+	var stdout, stderr bytes.Buffer
+	code := execute([]string{"fetch", site.URL, "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v\n%s", err, stdout.String())
+	}
+	// Cap 1: tavily (metered) tried and failed, exa/keenable (metered)
+	// skipped, local (non-metered) must still answer.
+	if pg := resp.Pages[0]; !pg.Page.OK || pg.Source != "local" {
+		t.Fatalf("page = %+v, want local beyond the configured cap", pg)
+	}
+}
+
 func TestFetchPartialExitCode(t *testing.T) {
 	fetchMockTavily(t, `{"results":[{"url":"https://ok.example","raw_content":"ok"}],"failed_results":[{"url":"https://bad.example","error":"403"}]}`)
 

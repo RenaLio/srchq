@@ -122,6 +122,7 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		newFetchKeenable(cfg),
 		loc,
 	})
+	eng.MaxTryProviders = cfg.Engine.MaxTryFetchProviders
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()

@@ -45,6 +45,10 @@ type Provider interface {
 	// SupportsPDF declares whether this provider extracts text from PDF
 	// URLs reliably. The engine routes PDF links accordingly.
 	SupportsPDF() bool
+	// Metered declares whether this provider consumes remote quota. The
+	// engine's max-try cap counts only metered providers; local-style
+	// providers (free, no quota) stay reachable regardless of the cap.
+	Metered() bool
 	Fetch(context.Context, []string, int) ([]Page, error)
 }
 

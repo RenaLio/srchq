@@ -76,7 +76,8 @@
 #     fetch 不用 limit——URL 个数即批量，长度由 --max-chars 控制）
 # search_order = ["exa", "keenable", "tavily"]
 #     默认：["exa", "keenable", "tavily"]
-#     名单即降级顺序；未知名字报错；只取前 maxTryProviderNum(4) 家
+#     名单即降级顺序；未知名字报错；远程 provider 最多尝试
+#     max_try_fetch_providers(默认 3) 家，local 不占名额、永远可试
 #     可选：tavily | exa | keenable
 # fetch_order = ["exa", "keenable", "tavily", "local"]
 #     默认：["exa", "keenable", "tavily", "local"]
@@ -85,6 +86,9 @@
 [engine]
 # search_timeout = "90s"
 #     默认：90s（search 整体超时）
+# max_try_fetch_providers = 3
+#     默认：3（fetch 单次调用最多尝试的远程 provider 数；
+#     local 等非计量 provider 不占名额，无论 cap 多大都可试）
 # fetch_timeout = "90s"
 #     默认：90s（fetch 整体超时；flag --timeout 优先于这里）
 # concurrency = 4

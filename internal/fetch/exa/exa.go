@@ -51,6 +51,9 @@ func (p *Provider) Name() string { return "exa" }
 
 func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
 
+// Fetch consumes remote quota (keyed credits or keyless shared pool).
+func (p *Provider) Metered() bool { return true }
+
 // REST requires an API key, but the hosted MCP server works keyless with
 // rate limits, so the provider is always usable.
 func (p *Provider) Configured() bool { return true }

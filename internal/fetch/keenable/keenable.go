@@ -45,6 +45,9 @@ func (p *Provider) Configured() bool { return true }
 
 func (p *Provider) SupportsPDF() bool { return p.PDFSupport }
 
+// Fetch consumes remote quota (keyed credits or keyless shared pool).
+func (p *Provider) Metered() bool { return true }
+
 type fetchRequest struct {
 	URLs    []string      `json:"urls"`
 	Content *fetchContent `json:"content,omitempty"`
