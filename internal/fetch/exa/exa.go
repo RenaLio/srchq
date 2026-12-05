@@ -185,9 +185,10 @@ func parseFetchBlocks(text string, urls []string, tier string, maxChars int) []f
 			if strings.HasPrefix(next, "URL: ") {
 				flush()
 				cur = &fetch.Page{
-					URL:   strings.TrimSpace(strings.TrimPrefix(next, "URL:")),
-					Title: strings.TrimSpace(strings.TrimPrefix(line, "# ")),
-					Tier:  tier,
+					URL:    strings.TrimSpace(strings.TrimPrefix(next, "URL:")),
+					Title:  strings.TrimSpace(strings.TrimPrefix(line, "# ")),
+					Tier:   tier,
+					Format: "markdown",
 				}
 				i++
 				continue

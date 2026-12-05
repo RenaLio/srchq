@@ -88,8 +88,15 @@ func TestFetchPartialExitCode(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"fetch", "https://ok.example", "https://bad.example", "-p", "tavily", "--json"}, &stdout, &stderr)
-	if code != 4 {
-		t.Fatalf("exit = %d, want 4; stderr = %s", code, stderr.String())
+	if code != 6 {
+		t.Fatalf("exit = %d, want 6; stderr = %s", code, stderr.String())
+	}
+	var resp fetch.Response
+	if err := json.Unmarshal(stdout.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v\n%s", err, stdout.String())
+	}
+	if len(resp.Pages) != 2 || !resp.Pages[0].Page.OK || resp.Pages[1].Page.OK {
+		t.Fatalf("pages = %+v, want one ok one failed", resp.Pages)
 	}
 }
 
@@ -143,6 +150,9 @@ func TestFetchExaKeylessViaMCP(t *testing.T) {
 	pg := resp.Pages[0]
 	if !pg.Page.OK || pg.Source != "exa" || pg.Page.Tier != "keyless" {
 		t.Fatalf("page = %+v, want keyless exa", pg)
+	}
+	if pg.Page.Format != "markdown" {
+		t.Errorf("format = %q, want markdown", pg.Page.Format)
 	}
 	if !strings.Contains(pg.Page.Content, "exa mcp content") {
 		t.Errorf("content = %q", pg.Page.Content)

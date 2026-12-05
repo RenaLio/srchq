@@ -157,7 +157,7 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 	case ok == 0:
 		return &exitError{code: 3, err: fmt.Errorf("no urls fetched")}
 	case failed > 0:
-		return &exitError{code: 4, err: fmt.Errorf("%d of %d urls failed", failed, len(resp.Pages))}
+		return &exitError{code: 6, err: fmt.Errorf("%d of %d urls failed", failed, len(resp.Pages))}
 	}
 	return nil
 }

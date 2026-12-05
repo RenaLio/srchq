@@ -53,6 +53,8 @@
 #     可选：chrome | curl | srchq | 任意自定义串
 # allow_private = true
 #     默认：true（允许抓取内网地址——本地 CLI 的设计）
+#     注意：当前版本未实现拦截逻辑，设 false 暂不改变行为；
+#     guard（私网段校验、重定向重校验）随 M6 gateway 落地
 # supports_pdf = false
 #     默认：false（Content-Type 白名单在下载前就拒绝 application/pdf）
 #     gateway 部署必须设 false（SSRF，见 M6 说明；guard 随触发实现）

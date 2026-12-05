@@ -62,7 +62,7 @@ srchq fetch https://example.com/a https://example.com/b --json
 srchq fetch https://example.com --max-chars 4000 -o .srchq/page.json
 ```
 
-- Up to 20 URLs per call; each input URL yields exactly one `Page`.
+- Up to 10 URLs per call; each input URL yields exactly one `Page`.
 - Extract only the results worth reading — snippets answer most facts.
 - `ok: false` pages carry `error` (upstream 403/404, empty content, …). Retry a
   failed URL once at most; a URL that fails everywhere is dead, not slow.
@@ -91,7 +91,8 @@ srchq fetch https://example.com --max-chars 4000 -o .srchq/page.json
 
 `0` ok · `2` bad input (flag validation) · `3` all providers failed (one retry may
 clear a transient rate limit; do not loop) · `4` upstream failure (usage queries) ·
-`5` config problem.
+`5` config problem · `6` partial fetch failure — some URLs failed but the full
+payload is still printed; check each Page's `ok`/`error` before retrying.
 
 ## Configuration
 
