@@ -15,13 +15,14 @@ import (
 	"srchq/internal/config"
 	"srchq/internal/output"
 	"srchq/internal/search"
+	searchdeepseek "srchq/internal/search/deepseek"
 	searchexa "srchq/internal/search/exa"
 	searchkeenable "srchq/internal/search/keenable"
 	searchtavily "srchq/internal/search/tavily"
 )
 
 // validSearchProvider lists the providers the search CLI can address.
-var validSearchProviders = map[string]bool{"tavily": true, "exa": true, "keenable": true}
+var validSearchProviders = map[string]bool{"tavily": true, "exa": true, "keenable": true, "deepseek": true}
 
 func validSearchProvider(name string) bool { return validSearchProviders[name] }
 
@@ -109,7 +110,7 @@ func searchUsage(cmd *cobra.Command) error {
 func addSearchFlags(cmd *cobra.Command) {
 	flags := cmd.Flags()
 	flags.IntP("count", "n", 0, "results per provider (default: 10 or config)")
-	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable")
+	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable | deepseek")
 	flags.String("lang", "", `filter results by language (e.g. "zh")`)
 	flags.String("after", "", "only results published after YYYY-MM-DD")
 	flags.String("before", "", "only results published before YYYY-MM-DD")
@@ -146,7 +147,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		return fmt.Errorf("--count must be between 1 and 20")
 	}
 	if providerName != "" && !validSearchProvider(providerName) {
-		return fmt.Errorf("unknown provider %q (want tavily, exa or keenable)", providerName)
+		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable or deepseek)", providerName)
 	}
 	if providerName != "" && aggSpec != "" {
 		return fmt.Errorf("-p and --aggregate are mutually exclusive")
@@ -241,7 +242,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		filters = &search.Filters{Requested: requested, Resolved: resolved}
 	}
 
-	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg), newKeenable(cfg)})
+	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg), newKeenable(cfg), newDeepSeek(cfg)})
 
 	searchTimeout, perr := time.ParseDuration(cfg.Engine.SearchTimeout)
 	if perr != nil {
@@ -343,5 +344,13 @@ func newKeenable(cfg *config.Config) *searchkeenable.Provider {
 		cfg.Providers.Keenable.BaseURL,
 		p.BaseURL,
 	)
+	return p
+}
+
+func newDeepSeek(cfg *config.Config) *searchdeepseek.Provider {
+	p := searchdeepseek.New(keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key))
+	if u := firstNonEmpty(os.Getenv("SRCHQ_DEEPSEEK_URL"), cfg.Providers.DeepSeek.BaseURL); u != "" {
+		p.BaseURL = u
+	}
 	return p
 }

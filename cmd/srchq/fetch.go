@@ -14,6 +14,7 @@ import (
 
 	"srchq/internal/config"
 	"srchq/internal/fetch"
+	fetchdeepseek "srchq/internal/fetch/deepseek"
 	fetchexa "srchq/internal/fetch/exa"
 	fetchkeenable "srchq/internal/fetch/keenable"
 	"srchq/internal/fetch/local"
@@ -102,9 +103,9 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		return fmt.Errorf("--timeout must be positive (e.g. 30s, 2m)")
 	}
 	switch providerName {
-	case "", "tavily", "exa", "keenable", "local":
+	case "", "tavily", "exa", "keenable", "deepseek", "local":
 	default:
-		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable or local)", providerName)
+		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, deepseek or local)", providerName)
 	}
 
 	loc := local.New()
@@ -120,6 +121,7 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		newFetchTavily(cfg),
 		newFetchExa(cfg),
 		newFetchKeenable(cfg),
+		newFetchDeepSeek(cfg),
 		loc,
 	})
 	eng.MaxTryProviders = cfg.Engine.MaxTryFetchProviders
@@ -203,6 +205,14 @@ func newFetchKeenable(cfg *config.Config) *fetchkeenable.Provider {
 	)
 	if cfg.Providers.Keenable.SupportsPDF != nil {
 		p.PDFSupport = *cfg.Providers.Keenable.SupportsPDF
+	}
+	return p
+}
+
+func newFetchDeepSeek(cfg *config.Config) *fetchdeepseek.Provider {
+	p := fetchdeepseek.New(keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key))
+	if u := os.Getenv("SRCHQ_DEEPSEEK_URL"); u != "" {
+		p.BaseURL = u
 	}
 	return p
 }

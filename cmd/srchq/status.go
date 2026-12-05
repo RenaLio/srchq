@@ -79,6 +79,8 @@ func runStatus(cmd *cobra.Command, cfg *config.Config, configPath, configUsed st
 			exaStatus("fetch", keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key)),
 			keenableStatus("search", keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key)),
 			keenableStatus("fetch", keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key)),
+			deepseekStatus("search", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
+			deepseekStatus("fetch", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
 			{Surface: "fetch", Name: "local", Mode: "local", Tier: "local"},
 		},
 		Defaults: statusDefaults{
@@ -142,6 +144,22 @@ func keenableStatus(surface, key string) statusProvider {
 		}
 	}
 	return statusProvider{Surface: surface, Name: "keenable", Mode: mode, Tier: mode, KeyFrom: keyFrom}
+}
+
+// deepseek is keyed-only: without a key the provider is simply unusable.
+func deepseekStatus(surface, key string) statusProvider {
+	mode := "no key"
+	keyFrom := ""
+	tier := ""
+	if strings.TrimSpace(key) != "" {
+		mode = "keyed"
+		tier = "keyed"
+		keyFrom = "env"
+		if os.Getenv("DEEPSEEK_API_KEY") == "" {
+			keyFrom = "config"
+		}
+	}
+	return statusProvider{Surface: surface, Name: "deepseek", Mode: mode, Tier: tier, KeyFrom: keyFrom}
 }
 
 func writeStatusText(cmd *cobra.Command, out statusOutput) {

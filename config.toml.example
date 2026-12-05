@@ -56,6 +56,14 @@
 # supports_pdf = true
 #     默认：true（上游文档：PDFs 以 markdown 返回）
 
+[providers.deepseek]
+# key = "sk-xxx"
+#     默认：无（deepseek tools API 仅 keyed，无 keyless 通道；无 key 时
+#     该 provider 被跳过，不会进链）
+#     计费：search/fetch 均 5 元/1000 次成功请求，失败不计费
+# base_url = "https://api.deepseek.com"
+#     默认：https://api.deepseek.com
+
 [providers.local]
 # user_agent = "chrome"
 #     默认：chrome（按运行平台生成对应的 Chrome UA）
@@ -74,13 +82,13 @@
 # search_limit = 10
 #     默认：10（search 向每个 provider 请求的条数；flag -n 优先于这里；
 #     fetch 不用 limit——URL 个数即批量，长度由 --max-chars 控制）
-# search_order = ["exa", "keenable", "tavily"]
-#     默认：["exa", "keenable", "tavily"]
+# search_order = ["exa", "keenable", "tavily", "deepseek"]
+#     默认：["exa", "keenable", "tavily", "deepseek"]
 #     名单即降级顺序；未知名字报错；远程 provider 最多尝试
 #     max_try_fetch_providers(默认 3) 家，local 不占名额、永远可试
-#     可选：tavily | exa | keenable
-# fetch_order = ["exa", "keenable", "tavily", "local"]
-#     默认：["exa", "keenable", "tavily", "local"]
+#     可选：tavily | exa | keenable | deepseek（deepseek 仅 keyed，无 key 跳过）
+# fetch_order = ["exa", "keenable", "tavily", "deepseek", "local"]
+#     默认：["exa", "keenable", "tavily", "deepseek", "local"]
 #     同上；tavily/exa/keenable 无 key 时自动走 keyless，local 是最终兜底
 
 [engine]
