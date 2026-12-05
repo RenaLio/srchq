@@ -25,7 +25,7 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 			t.Errorf("decode request body: %v", err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, `{"results":[{"title":"Hono routing","url":"https://hono.dev/docs/api/routing","content":"router matches paths","score":0.81,"published_date":"2026-11-30"}]}`)
+		io.WriteString(w, `{"results":[{"title":"Hono routing","url":"https://hono.dev/docs/api/routing","favicon":"https://hono.dev/favicon.ico","content":"router matches paths","score":0.81,"published_date":"2026-11-30"}]}`)
 	}))
 	defer srv.Close()
 
@@ -49,6 +49,9 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	if gotBody["include_published_date"] != true {
 		t.Errorf("include_published_date = %v, want true", gotBody["include_published_date"])
 	}
+	if gotBody["include_favicon"] != true {
+		t.Errorf("include_favicon = %v, want true", gotBody["include_favicon"])
+	}
 	if len(results) != 1 {
 		t.Fatalf("results = %d, want 1", len(results))
 	}
@@ -58,6 +61,9 @@ func TestSearchSendsExpectedRequestAndMapsResults(t *testing.T) {
 	}
 	if got.Snippet != "router matches paths" {
 		t.Errorf("snippet = %q", got.Snippet)
+	}
+	if got.Favicon != "https://hono.dev/favicon.ico" {
+		t.Errorf("favicon = %q", got.Favicon)
 	}
 	if got.Date != "2026-11-30T00:00:00Z" {
 		t.Errorf("date = %q, want 2026-11-30T00:00:00Z", got.Date)

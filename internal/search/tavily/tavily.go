@@ -69,6 +69,7 @@ type searchRequest struct {
 	Query                string   `json:"query"`
 	MaxResults           int      `json:"max_results"`
 	IncludePublishedDate bool     `json:"include_published_date"`
+	IncludeFavicon       bool     `json:"include_favicon"`
 	SearchDepth          string   `json:"search_depth,omitempty"`
 	Language             string   `json:"language,omitempty"`
 	FilterByLanguage     bool     `json:"filter_by_language,omitempty"`
@@ -82,6 +83,7 @@ type searchResponse struct {
 	Results []struct {
 		Title         string   `json:"title"`
 		URL           string   `json:"url"`
+		Favicon       string   `json:"favicon"`
 		Content       string   `json:"content"`
 		Score         *float64 `json:"score"`
 		PublishedDate string   `json:"published_date"`
@@ -93,6 +95,7 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 		Query:                req.Query,
 		MaxResults:           req.Limit,
 		IncludePublishedDate: true,
+		IncludeFavicon:       true,
 		SearchDepth:          p.SearchDepth,
 	}
 	if req.Lang != "" {
@@ -161,8 +164,9 @@ func (p *Provider) Search(ctx context.Context, req search.Request) (search.Searc
 		out = append(out, search.Result{
 			Title:   r.Title,
 			URL:     r.URL,
+			Favicon: strings.TrimSpace(r.Favicon),
 			Snippet: search.Truncate(content, search.SnippetMaxChars),
-			Content: search.Truncate(content, search.ContentMaxChars),
+			Content: content,
 			Date:    search.NormalizeDate(r.PublishedDate),
 			Score:   r.Score,
 		})
