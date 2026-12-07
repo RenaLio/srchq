@@ -1,28 +1,16 @@
 {
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "A web toolbox for AI agents: search, fetch and MCP",
     "homepage": "https://github.com/RenaLio/srchq",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/RenaLio/srchq/releases/download/v0.1.0/srchq-v0.1.0-windows-amd64.zip",
-            "hash": "f26d80dfb4aab1906390411276d55146aeb2f284d40cf30ded37eab60484d868",
-            "bin": [
-                [
-                    "srchq-v0.1.0-windows-amd64.exe",
-                    "srchq"
-                ]
-            ]
+            "url": "https://github.com/RenaLio/srchq/releases/download/v0.1.1/srchq-v0.1.1-windows-amd64.zip",
+            "hash": "02aa21342a6033136a0be3a27a5a43948bcf189852980c08732fa238dbd82eac"
         },
         "arm64": {
-            "url": "https://github.com/RenaLio/srchq/releases/download/v0.1.0/srchq-v0.1.0-windows-arm64.zip",
-            "hash": "d6226c9eb264a72e001462a01c4064b9e356fb5a7c16ba5548e6fe856788b3fe",
-            "bin": [
-                [
-                    "srchq-v0.1.0-windows-arm64.exe",
-                    "srchq"
-                ]
-            ]
+            "url": "https://github.com/RenaLio/srchq/releases/download/v0.1.1/srchq-v0.1.1-windows-arm64.zip",
+            "hash": "0634f6efee7c10078317542714e6178d4cfe61925cac7b896c2b6c166d44f51c"
         }
     },
     "bin": "srchq.exe",
