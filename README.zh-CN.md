@@ -36,12 +36,24 @@ keyless 通道零配置可用；key 只用来升级额度。
 
 ## 安装
 
+Windows（Scoop）：
+
 ```sh
-# Go 1.27+
+scoop bucket add srchq https://github.com/RenaLio/srchq
+scoop install srchq
+```
+
+升级时运行 `scoop update; scoop update srchq`。每次发布稳定版时，发布流程会
+自动更新 bucket manifest 并发布 SHA256 校验文件，无需手动维护版本和 hash。
+
+Go（任意平台，Go 1.27+）：
+
+```sh
 go install github.com/RenaLio/srchq/cmd/srchq@latest
 ```
 
-预编译二进制（Scoop / winget / brew）——即将推出。
+macOS / Linux / Windows（amd64 + arm64）的预编译压缩包见每个
+[GitHub Release](https://github.com/RenaLio/srchq/releases)。
 
 或从源码构建：
 

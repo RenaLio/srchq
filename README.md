@@ -38,12 +38,25 @@ Keyless channels work with zero configuration; keys only upgrade quota.
 
 ## Install
 
+Windows (Scoop):
+
 ```sh
-# Go 1.27+
+scoop bucket add srchq https://github.com/RenaLio/srchq
+scoop install srchq
+```
+
+Upgrade with `scoop update; scoop update srchq`. The release workflow updates the
+bucket manifest and publishes SHA256 checksums automatically for each stable
+release; no manual version or hash edits are needed.
+
+Go (any platform, Go 1.27+):
+
+```sh
 go install github.com/RenaLio/srchq/cmd/srchq@latest
 ```
 
-Prebuilt binaries (Scoop / winget / brew) — coming soon.
+Prebuilt archives for macOS / Linux / Windows (amd64 + arm64) are attached to
+each [GitHub Release](https://github.com/RenaLio/srchq/releases).
 
 Or build from source:
 
