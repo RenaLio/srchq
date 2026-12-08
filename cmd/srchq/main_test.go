@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json/v2"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -24,6 +26,33 @@ const exaOffline = `
 [providers.exa]
 mcp_url = "http://127.0.0.1:1"
 `
+
+func TestMain(m *testing.M) {
+	for _, key := range []string{
+		"TAVILY_API_KEY", "EXA_API_KEY", "KEENABLE_API_KEY", "DEEPSEEK_API_KEY", "SRCHQ_CONFIG",
+	} {
+		if err := os.Unsetenv(key); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	dir, err := os.MkdirTemp("", "srchq-test-config-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := os.Setenv("XDG_CONFIG_HOME", dir); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.RemoveAll(dir)
+		os.Exit(1)
+	}
+	code := m.Run()
+	if err := os.RemoveAll(dir); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		code = 1
+	}
+	os.Exit(code)
+}
 
 func mockTavily(t *testing.T) *httptest.Server {
 	t.Helper()
