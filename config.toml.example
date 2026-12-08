@@ -12,11 +12,11 @@
 #
 # 优先级：CLI flag > 环境变量 > 本文件 > 内置默认值
 # 注意：key 是明文存储。CI/容器请用环境变量（TAVILY_API_KEY、EXA_API_KEY），
-#       它们优先于本文件。srchq config 输出时会脱敏。
+#       它们优先于本文件。srchq config 只展示文件路径，不展示配置内容。
 # 未知键会导致报错（防止拼错键静默失效）。
 #
-# 没有必填项：不配 key 时，search/extract 走 Tavily keyless 匿名调用，
-# fetch 兜底到本地直连，全链路零配置可用。
+# 没有必填项：不配 key 时，Exa/Tavily/Keenable 提供 keyless 通道，
+# fetch 兜底到本地直连。DeepSeek 和 Brave 需要 key。
 
 [providers.tavily]
 # key = "tvly-xxx"
@@ -56,10 +56,17 @@
 # supports_pdf = true
 #     默认：true（上游文档：PDFs 以 markdown 返回）
 
+[providers.brave]
+# key = "BSA-xxx"
+#     默认：无（仅 keyed，仅支持 search；环境变量 BRAVE_API_KEY 优先）
+#     申请：https://api-dashboard.search.brave.com/app/keys
+# base_url = "https://api.search.brave.com"
+#     默认：https://api.search.brave.com（只从配置文件读取端点）
+
 [providers.deepseek]
 # key = "sk-xxx"
 #     默认：无（deepseek tools API 仅 keyed，无 keyless 通道；无 key 时
-#     该 provider 被跳过，不会进链）
+#     不发请求，轮到时返回 not configured）
 #     计费：search/fetch 均 5 元/1000 次成功请求，失败不计费
 # base_url = "https://api.deepseek.com"
 #     默认：https://api.deepseek.com
@@ -82,14 +89,16 @@
 # search_limit = 10
 #     默认：10（search 向每个 provider 请求的条数；flag -n 优先于这里；
 #     fetch 不用 limit——URL 个数即批量，长度由 --max-chars 控制）
-# search_order = ["exa", "keenable", "tavily", "deepseek"]
-#     默认：["exa", "keenable", "tavily", "deepseek"]
-#     名单即降级顺序；未知名字报错；远程 provider 最多尝试
-#     max_try_fetch_providers(默认 3) 家，local 不占名额、永远可试
-#     可选：tavily | exa | keenable | deepseek（deepseek 仅 keyed，无 key 跳过）
+# search_order = ["exa", "keenable", "tavily", "deepseek", "brave"]
+#     默认：["exa", "keenable", "tavily", "deepseek", "brave"]
+#     名单即搜索降级顺序；未知名字报错，未列出的 provider 追加在末尾
+#     可选：tavily | exa | keenable | deepseek | brave
+#     deepseek/brave 仅 keyed；search 不受 max_try_fetch_providers 限制
 # fetch_order = ["exa", "keenable", "tavily", "deepseek", "local"]
 #     默认：["exa", "keenable", "tavily", "deepseek", "local"]
-#     同上；tavily/exa/keenable 无 key 时自动走 keyless，local 是最终兜底
+#     可选：tavily | exa | keenable | deepseek | local（brave 不支持 fetch）
+#     远程 provider 最多尝试 max_try_fetch_providers 家，local 不占名额
+#     tavily/exa/keenable 无 key 时走 keyless，local 是最终兜底
 
 [engine]
 # search_timeout = "90s"
@@ -103,7 +112,7 @@
 #     默认：4（local provider 的抓取并发数）
 
 # 环境变量（优先级高于本文件）：
-#   TAVILY_API_KEY / EXA_API_KEY / KEENABLE_API_KEY / DEEPSEEK_API_KEY
+#   TAVILY_API_KEY / EXA_API_KEY / KEENABLE_API_KEY / DEEPSEEK_API_KEY / BRAVE_API_KEY
 #                                       覆盖上面对应的 key
 #   SRCHQ_CONFIG                        覆盖本文件路径
 #   （端点 URL 无环境变量，一律走本文件的 base_url / mcp_url）

@@ -16,6 +16,32 @@ func writeTemp(t *testing.T, content string) string {
 	return p
 }
 
+func TestBraveConfigAndDefaults(t *testing.T) {
+	p := writeTemp(t, `[providers.brave]
+key = "test-key"
+base_url = "http://127.0.0.1:12345"
+`)
+	cfg, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Providers.Brave.Key != "test-key" || cfg.Providers.Brave.BaseURL != "http://127.0.0.1:12345" {
+		t.Fatalf("brave = %+v", cfg.Providers.Brave)
+	}
+	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave" {
+		t.Errorf("search_order = %s", got)
+	}
+	for _, provider := range cfg.Defaults.FetchOrder {
+		if provider == "brave" {
+			t.Fatal("Brave must not be added to fetch order")
+		}
+	}
+	cfg, err = Load(writeTemp(t, initTemplate))
+	if err != nil || cfg.Providers.Brave.Key != "" {
+		t.Fatalf("init template: cfg = %+v, err = %v", cfg, err)
+	}
+}
+
 func TestLoadMissingFileYieldsDefaults(t *testing.T) {
 	cfg, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
 	if err != nil {

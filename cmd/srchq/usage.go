@@ -66,6 +66,7 @@ type unsupportedUsage struct {
 func unsupportedUsageList() []unsupportedUsage {
 	return []unsupportedUsage{
 		{Provider: "exa", Note: "standard keys cannot query balance"},
+		{Provider: "brave", Note: "balance query not implemented; check the Brave API dashboard"},
 	}
 }
 

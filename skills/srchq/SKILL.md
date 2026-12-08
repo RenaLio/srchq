@@ -1,15 +1,15 @@
 ---
 name: srchq
 description: |
-  Use this skill whenever a task needs the web: searching for information, checking current facts or news, scoping a search to a site or date range, or reading the full content of known URLs. Runs on the srchq CLI — four remote providers (Tavily, Exa, Keenable, DeepSeek) behind one fallback chain; search and fetch work keyless out of the box.
+  Use this skill whenever a task needs the web: searching for information, checking current facts or news, scoping a search to a site or date range, or reading the full content of known URLs. Runs on the srchq CLI — five remote search providers (Tavily, Exa, Keenable, DeepSeek, Brave) behind one fallback chain; search and fetch work keyless out of the box.
 allowed-tools: Bash(srchq *)
 ---
 
 # srchq — agent web toolbox
 
 One binary, two research surfaces, zero setup. `search` finds pages; `fetch` reads
-pages you already know. Four remote providers (Tavily, Exa, Keenable, DeepSeek)
-sit behind one fallback chain, and a local readability fetcher is the last
+pages you already know. Five remote search providers (Tavily, Exa, Keenable, DeepSeek,
+Brave) sit behind one fallback chain; Brave is search-only. A local readability fetcher is the last
 resort. Output is JSON-first: pass `--json` whenever you parse.
 
 ## Command routing
@@ -34,8 +34,8 @@ srchq search "query" -p tavily                           # pin one provider
 
 - `-n/--count` per provider, 1–20 (default 10). `--aggregate all|N|name,name` runs
   providers in parallel and returns per-provider sections (never merged).
-- `-p` pins one provider: `tavily | exa | keenable | deepseek` (fetch also has
-  `local`).
+- `-p` pins one search provider: `tavily | exa | keenable | deepseek | brave`.
+  Fetch uses `tavily | exa | keenable | deepseek | local` (Brave is search-only).
 - Filters are best-effort: a provider that cannot apply one still answers, and its
   run is tagged `"unsupported": ["lang", ...]`. Never re-run without the filter —
   check the tag instead.
@@ -86,8 +86,10 @@ srchq fetch https://example.com --max-chars 4000 -o .srchq/page.json
 
 - Default output is human text. `--json` prints the stable machine shape;
   `-o file` writes it to disk instead of stdout (stdout gets `Output saved to …`).
-- `providers[]` reports every attempt: `ok`, `latency_ms`, `tier`, `error`,
-  `unsupported`. In fallback (order) mode the first `ok` run holds the results.
+- `providers[]` reports providers reached during the request: `ok`, `latency_ms`,
+  `tier`, `error`, `unsupported`. In fallback (order) mode the first `ok` run holds
+  the results; later providers are omitted. A reached provider without a key is
+  reported as `attempted: false` with `error: "not configured"`.
 - `--explain` prints the per-provider attempt table in text mode. `--raw` adds
   each provider's native result rows (`rawresults`) when you need fields the
   normalized shape drops.
@@ -103,8 +105,8 @@ payload is still printed; check each Page's `ok`/`error` before retrying.
 
 Zero-config works: tavily, exa and keenable answer keyless (free, rate-limited;
 keenable shares a per-IP hourly pool). Keys upgrade quota — `TAVILY_API_KEY` /
-`EXA_API_KEY` / `KEENABLE_API_KEY` / `DEEPSEEK_API_KEY` env vars beat the config
-file (`~/.config/srchq/config.toml`). deepseek is keyed-only: without a key it is
-skipped in the chain. Endpoint URLs live only in the config file (`base_url` /
+`EXA_API_KEY` / `KEENABLE_API_KEY` / `DEEPSEEK_API_KEY` / `BRAVE_API_KEY` env vars beat the config
+file (`~/.config/srchq/config.toml`). DeepSeek and Brave require keys; without a key,
+no request is sent. Endpoint URLs live only in the config file (`base_url` /
 `mcp_url`) — there are no env overrides for them. `srchq status` shows the
 effective modes and where keys come from without ever printing them.

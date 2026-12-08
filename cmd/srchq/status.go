@@ -16,7 +16,7 @@ import (
 type statusProvider struct {
 	Surface string `json:"surface"` // search | fetch
 	Name    string `json:"name"`
-	Mode    string `json:"mode"`               // keyed | keyless | local
+	Mode    string `json:"mode"`               // keyed | keyless | local | no key
 	Tier    string `json:"tier"`               // effective tier a search/fetch would report
 	KeyFrom string `json:"key_from,omitempty"` // env | config | "" (keyless/local)
 }
@@ -73,6 +73,7 @@ func runStatus(cmd *cobra.Command, cfg *config.Config, configPath, configUsed st
 			exaStatus("fetch", keyOr(os.Getenv("EXA_API_KEY"), cfg.Providers.Exa.Key)),
 			keenableStatus("search", keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key)),
 			keenableStatus("fetch", keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key)),
+			braveStatus("search", keyOr(os.Getenv("BRAVE_API_KEY"), cfg.Providers.Brave.Key)),
 			deepseekStatus("search", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
 			deepseekStatus("fetch", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
 			{Surface: "fetch", Name: "local", Mode: "local", Tier: "local"},
@@ -150,6 +151,17 @@ func deepseekStatus(surface, key string) statusProvider {
 		}
 	}
 	return statusProvider{Surface: surface, Name: "deepseek", Mode: mode, Tier: tier, KeyFrom: keyFrom}
+}
+
+func braveStatus(surface, key string) statusProvider {
+	mode, tier, keyFrom := "no key", "", ""
+	if strings.TrimSpace(key) != "" {
+		mode, tier, keyFrom = "keyed", "keyed", "config"
+		if os.Getenv("BRAVE_API_KEY") != "" {
+			keyFrom = "env"
+		}
+	}
+	return statusProvider{Surface: surface, Name: "brave", Mode: mode, Tier: tier, KeyFrom: keyFrom}
 }
 
 func writeStatusText(cmd *cobra.Command, out statusOutput) {

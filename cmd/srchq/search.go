@@ -14,6 +14,7 @@ import (
 
 	"github.com/RenaLio/srchq/internal/config"
 	"github.com/RenaLio/srchq/internal/output"
+	"github.com/RenaLio/srchq/internal/provider/brave"
 	"github.com/RenaLio/srchq/internal/provider/deepseek"
 	"github.com/RenaLio/srchq/internal/provider/exa"
 	"github.com/RenaLio/srchq/internal/provider/keenable"
@@ -22,14 +23,14 @@ import (
 )
 
 // validSearchProvider lists the providers the search CLI can address.
-var validSearchProviders = map[string]bool{"tavily": true, "exa": true, "keenable": true, "deepseek": true}
+var validSearchProviders = map[string]bool{"tavily": true, "exa": true, "keenable": true, "brave": true, "deepseek": true}
 
 func validSearchProvider(name string) bool { return validSearchProviders[name] }
 
 func newSearchCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   `search "query"`,
-		Short: "Web search via a provider fallback chain (Tavily → Exa)",
+		Short: "Web search via a provider fallback chain",
 		Example: `  srchq search "hono routing" --count 5
   srchq search "hono routing" --aggregate 2 --json
   srchq search "hono routing" --lang zh --after 2026-01-01 --json`,
@@ -110,7 +111,7 @@ func searchUsage(cmd *cobra.Command) error {
 func addSearchFlags(cmd *cobra.Command) {
 	flags := cmd.Flags()
 	flags.IntP("count", "n", 0, "results per provider (default: 10 or config)")
-	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable | deepseek")
+	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable | brave | deepseek")
 	flags.String("lang", "", `filter results by language (e.g. "zh")`)
 	flags.String("after", "", "only results published after YYYY-MM-DD")
 	flags.String("before", "", "only results published before YYYY-MM-DD")
@@ -147,7 +148,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		return fmt.Errorf("--count must be between 1 and 20")
 	}
 	if providerName != "" && !validSearchProvider(providerName) {
-		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable or deepseek)", providerName)
+		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, brave or deepseek)", providerName)
 	}
 	if providerName != "" && aggSpec != "" {
 		return fmt.Errorf("-p and --aggregate are mutually exclusive")
@@ -242,7 +243,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		filters = &search.Filters{Requested: requested, Resolved: resolved}
 	}
 
-	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg), newKeenable(cfg), newDeepSeek(cfg)})
+	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg), newKeenable(cfg), newDeepSeek(cfg), newBrave(cfg)})
 
 	searchTimeout, perr := time.ParseDuration(cfg.Engine.SearchTimeout)
 	if perr != nil {
@@ -311,9 +312,6 @@ func outFlag(cmd *cobra.Command) string {
 	return v
 }
 
-// 4 个厂商各构造一次，同一实例同时满足 search.Provider 与 fetch.Provider
-// （方案 X）：两台引擎共享同一份认证与连接配置。
-
 func newTavily(cfg *config.Config) *tavily.Provider {
 	p := tavily.New(keyOr(os.Getenv("TAVILY_API_KEY"), cfg.Providers.Tavily.Key))
 	p.BaseURL = firstNonEmpty(cfg.Providers.Tavily.BaseURL, p.BaseURL)
@@ -338,6 +336,12 @@ func newExa(cfg *config.Config) *exa.Provider {
 func newKeenable(cfg *config.Config) *keenable.Provider {
 	p := keenable.New(keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key))
 	p.BaseURL = firstNonEmpty(cfg.Providers.Keenable.BaseURL, p.BaseURL)
+	return p
+}
+
+func newBrave(cfg *config.Config) *brave.Provider {
+	p := brave.New(keyOr(os.Getenv("BRAVE_API_KEY"), cfg.Providers.Brave.Key))
+	p.BaseURL = firstNonEmpty(cfg.Providers.Brave.BaseURL, p.BaseURL)
 	return p
 }
 

@@ -46,7 +46,13 @@ type Providers struct {
 	Exa      ExaConfig      `toml:"exa"`
 	Keenable KeenableConfig `toml:"keenable"`
 	DeepSeek DeepSeekConfig `toml:"deepseek"`
+	Brave    BraveConfig    `toml:"brave"`
 	Local    LocalConfig    `toml:"local"`
+}
+
+type BraveConfig struct {
+	Key     string `toml:"key"`
+	BaseURL string `toml:"base_url"`
 }
 
 type TavilyConfig struct {
@@ -136,7 +142,7 @@ func DefaultConfig() *Config {
 	cfg := &Config{
 		Defaults: Defaults{
 			SearchLimit: 10,
-			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek"},
+			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave"},
 			FetchOrder:  []string{"exa", "keenable", "tavily", "deepseek", "local"},
 		},
 		Engine: Engine{
@@ -181,7 +187,7 @@ func (c *Config) fillDefaults() {
 		c.Defaults.SearchLimit = 10
 	}
 	if len(c.Defaults.SearchOrder) == 0 {
-		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek"}
+		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave"}
 	}
 	if len(c.Defaults.FetchOrder) == 0 {
 		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "deepseek", "local"}
@@ -206,9 +212,9 @@ func (c *Config) fillDefaults() {
 
 const initTemplate = `# srchq configuration. Docs: srchq config path, then edit the file by hand.
 #
-# All keys are commented out on purpose: uncomment and fill in to upgrade
-# from keyless (free, rate-limited) to keyed access. Leaving them commented
-# keeps the keyless fallback working. Full docs: config.toml.example.
+# Keys are commented out: fill them in to enable keyed-only providers or
+# upgrade quota on keyless providers. Leaving them commented keeps the
+# keyless fallback working. Full docs: config.toml.example.
 
 [providers.tavily]
 # key = "tvly-xxx"
@@ -238,9 +244,16 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 # base_url = "https://api.keenable.ai"
 # supports_pdf = true
 
+[providers.brave]
+# key = "BSA-xxx"
+#     申请：https://api-dashboard.search.brave.com/app/keys
+#     Brave Web Search API 需要 key，仅用于 search
+# base_url = "https://api.search.brave.com"
+#     默认：https://api.search.brave.com
+
 [providers.deepseek]
 # key = "sk-xxx"
-#     默认：无（tools API 仅 keyed，无 key 时该 provider 被跳过，不会进链）
+#     默认：无（tools API 仅 keyed，无 key 时不发请求，轮到时返回 not configured）
 #     计费：search/fetch 均 5 元/1000 次成功请求，失败不计费
 # base_url = "https://api.deepseek.com"
 
@@ -253,7 +266,7 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 
 [defaults]
 search_limit = 10
-search_order = ["exa", "keenable", "tavily", "deepseek"]
+search_order = ["exa", "keenable", "tavily", "deepseek", "brave"]
 fetch_order = ["exa", "keenable", "tavily", "deepseek", "local"]
 
 [engine]

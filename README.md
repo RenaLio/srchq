@@ -5,11 +5,11 @@
 <a id="readme"></a>
 **srchq** is a web toolbox for AI agents: one binary, one config, one fallback
 chain for everything that touches the web — web search, page fetch, provider
-credit checks, and an MCP server, all keyless out of the box.
+credit checks, and an MCP server. Search and fetch work keyless out of the box.
 
 ## Features
 
-- **`search`** — web search across Tavily, Exa, Keenable and DeepSeek behind one
+- **`search`** — web search across Tavily, Exa, Keenable, DeepSeek and Brave behind one
   fallback chain, with language/date/site filters and multi-provider aggregate mode
 - **`fetch`** — read up to 10 URLs in one call: clean markdown/text per page,
   per-URL error attribution, a readability pipeline, and a local fetcher as the
@@ -32,9 +32,11 @@ Every result reports which provider answered and at what tier
 | Exa | ✅ | ✅ | ✅ (hosted MCP) | $10 credits with key |
 | Keenable | ✅ | ✅ | ✅ (per-IP pool) | 100k requests/month with key |
 | DeepSeek | ✅ | ✅ | ❌ keyed-only | 5 CNY / 1000 successful requests |
+| Brave | ✅ | — | ❌ keyed-only | See [API plans](https://api-dashboard.search.brave.com/documentation/pricing) |
 | Local | — | ✅ | — | free (runs on your machine) |
 
-Keyless channels work with zero configuration; keys only upgrade quota.
+Keyless channels work with zero configuration. DeepSeek and Brave require API keys;
+keys upgrade quota for the other remote providers.
 
 ## Install
 
@@ -78,7 +80,7 @@ srchq status        # which providers are usable, and how
 Add keys to upgrade quota (env vars beat the config file):
 
 ```sh
-export TAVILY_API_KEY=tvly-xxx       # tavily / exa / keenable / deepseek
+export TAVILY_API_KEY=tvly-xxx       # tavily / exa / keenable / deepseek / brave
 srchq config init                    # or edit ~/.config/srchq/config.toml
 ```
 
@@ -140,7 +142,7 @@ claude mcp add srchq -- srchq mcp
 Config lives at `~/.config/srchq/config.toml` (see
 [config.toml.example](./config.toml.example) for every option with comments).
 API keys can come from env vars (`TAVILY_API_KEY`, `EXA_API_KEY`,
-`KEENABLE_API_KEY`, `DEEPSEEK_API_KEY`) which beat the config file; endpoint
+`KEENABLE_API_KEY`, `DEEPSEEK_API_KEY`, `BRAVE_API_KEY`) which beat the config file; endpoint
 URLs live only in the config file. `srchq status` shows the effective modes
 without ever printing keys.
 
