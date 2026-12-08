@@ -68,6 +68,7 @@ func unsupportedUsageList() []unsupportedUsage {
 		{Provider: "exa", Note: "standard keys cannot query balance"},
 		{Provider: "brave", Note: "balance query not implemented; check the Brave API dashboard"},
 		{Provider: "anysearch", Note: "no public usage/balance API documented; check the AnySearch console"},
+		{Provider: "searxng", Note: "self-hosted service; no standard balance API"},
 	}
 }
 

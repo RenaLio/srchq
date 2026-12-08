@@ -8,7 +8,7 @@ MCP server；search 和 fetch 均有 keyless 通道，开箱即用。
 
 ## 功能
 
-- **`search`** —— 在 Tavily、Exa、Keenable、DeepSeek、Brave、AnySearch 之间做回退链搜索，
+- **`search`** —— 在 Tavily、Exa、Keenable、DeepSeek、Brave、AnySearch、SearXNG 之间做回退链搜索，
   支持语言/日期/站点过滤器与多 provider 并行聚合模式
 - **`fetch`** —— 一次抓取最多 10 个 URL：每页干净的 markdown/文本、逐 URL
   错误归因、readability 主内容管线，local 直接抓取作为最终兜底
@@ -32,6 +32,7 @@ MCP server；search 和 fetch 均有 keyless 通道，开箱即用。
 | DeepSeek | ✅ | ✅ | ❌ 仅 keyed | 5 元 / 1000 次成功请求 |
 | Brave | ✅ | — | ❌ 仅 keyed | 见 [API 套餐](https://api-dashboard.search.brave.com/documentation/pricing) |
 | AnySearch | ✅ | ✅ | ✅（每 IP 每天 20 次） | 免费账号每天 1,000 次 |
+| SearXNG | ✅ | — | ✅（配置实例后） | 自托管；需指定实例地址 |
 | Local | — | ✅ | — | 免费（跑在本机） |
 
 keyless 通道零配置可用；DeepSeek、Brave 必须配置 key，其余远程 provider 的 key 用于升级额度。
@@ -96,6 +97,18 @@ srchq search "query" -p exa                              # 固定单 provider
   `"unsupported": ["lang", ...]` 标注——看标注，不要去掉过滤器重试
 - 日期必须精确 `YYYY-MM-DD`；`--site`/`--exclude-site` 是硬过滤
 - `--aggregate all|N|name,name` 并行调用多 provider，按家分节返回（不合并）
+
+SearXNG 仅支持 search，需指定开启 JSON 输出的实例：
+
+```toml
+[providers.searxng]
+base_url = "http://localhost:8080"
+```
+
+使用 `srchq search "query" -p searxng --json`。不会默认选择公共实例。
+实例 `settings.yml` 需启用 `search.formats: [html, json]`。
+适配器只读取第一页并在本地限制条数；精确日期范围标记为 unsupported。
+站点过滤在本地执行，可能导致返回不足 count；语言支持取决于实例的上游引擎。
 
 ## fetch 示例
 

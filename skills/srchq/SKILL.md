@@ -1,15 +1,15 @@
 ---
 name: srchq
 description: |
-  Use this skill whenever a task needs the web: searching for information, checking current facts or news, scoping a search to a site or date range, or reading the full content of known URLs. Runs on the srchq CLI — six remote search providers (Tavily, Exa, Keenable, DeepSeek, Brave, AnySearch) behind one fallback chain; search and fetch work keyless out of the box.
+  Use this skill whenever a task needs the web: searching for information, checking current facts or news, scoping a search to a site or date range, or reading the full content of known URLs. Runs on the srchq CLI — seven search providers (Tavily, Exa, Keenable, DeepSeek, Brave, AnySearch, SearXNG) behind one fallback chain; search and fetch work keyless out of the box.
 allowed-tools: Bash(srchq *)
 ---
 
 # srchq — agent web toolbox
 
 One binary, two research surfaces, zero setup. `search` finds pages; `fetch` reads
-pages you already know. Six remote search providers (Tavily, Exa, Keenable, DeepSeek,
-Brave, AnySearch) sit behind one fallback chain; Brave is search-only.
+pages you already know. Seven search providers (Tavily, Exa, Keenable, DeepSeek,
+Brave, AnySearch, SearXNG) sit behind one fallback chain; Brave and SearXNG are search-only.
 A local readability fetcher is the last
 resort. Output is JSON-first: pass `--json` whenever you parse.
 
@@ -35,8 +35,11 @@ srchq search "query" -p tavily                           # pin one provider
 
 - `-n/--count` per provider, 1–20 (default 10). `--aggregate all|N|name,name` runs
   providers in parallel and returns per-provider sections (never merged).
-- `-p` pins one search provider: `tavily | exa | keenable | deepseek | brave | anysearch`.
-  Fetch uses `tavily | exa | keenable | deepseek | anysearch | local` (Brave is search-only).
+- `-p` pins one search provider: `tavily | exa | keenable | deepseek | brave | anysearch | searxng`.
+  Fetch uses `tavily | exa | keenable | deepseek | anysearch | local` (Brave and SearXNG are search-only).
+- SearXNG requires `[providers.searxng].base_url` and JSON output enabled on the
+  instance. First page only; count is a local cap. Exact dates are unsupported,
+  site filters run locally, and language support depends on upstream engines.
 - AnySearch returns at most 10 results even when count is higher; language is a
   preference. Date and site filters are unsupported and reported as such.
 - Filters are best-effort: a provider that cannot apply one still answers, and its

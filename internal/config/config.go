@@ -48,7 +48,12 @@ type Providers struct {
 	DeepSeek  DeepSeekConfig  `toml:"deepseek"`
 	Brave     BraveConfig     `toml:"brave"`
 	AnySearch AnySearchConfig `toml:"anysearch"`
+	SearXNG   SearXNGConfig   `toml:"searxng"`
 	Local     LocalConfig     `toml:"local"`
+}
+
+type SearXNGConfig struct {
+	BaseURL string `toml:"base_url"`
 }
 
 type AnySearchConfig struct {
@@ -148,7 +153,7 @@ func DefaultConfig() *Config {
 	cfg := &Config{
 		Defaults: Defaults{
 			SearchLimit: 10,
-			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch"},
+			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"},
 			FetchOrder:  []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "local"},
 		},
 		Engine: Engine{
@@ -193,7 +198,7 @@ func (c *Config) fillDefaults() {
 		c.Defaults.SearchLimit = 10
 	}
 	if len(c.Defaults.SearchOrder) == 0 {
-		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch"}
+		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"}
 	}
 	if len(c.Defaults.FetchOrder) == 0 {
 		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "local"}
@@ -250,6 +255,10 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 # base_url = "https://api.keenable.ai"
 # supports_pdf = true
 
+[providers.searxng]
+# base_url = "http://localhost:8080"
+#     默认：无，需配置启用 JSON 输出的 SearXNG 实例；仅用于 search
+
 [providers.anysearch]
 # key = "your-anysearch-key"
 #     默认：无（匿名每 IP 每天 20 次，UTC 00:00 重置）；ANYSEARCH_API_KEY 优先
@@ -278,7 +287,7 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 
 [defaults]
 search_limit = 10
-search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch"]
+search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"]
 fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "local"]
 
 [engine]

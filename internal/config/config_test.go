@@ -16,6 +16,30 @@ func writeTemp(t *testing.T, content string) string {
 	return p
 }
 
+func TestSearXNGConfig(t *testing.T) {
+	cfg, err := Load(writeTemp(t, `[providers.searxng]
+base_url = "http://localhost:8080"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Providers.SearXNG.BaseURL != "http://localhost:8080" {
+		t.Fatalf("searxng=%+v", cfg.Providers.SearXNG)
+	}
+	for _, name := range cfg.Defaults.FetchOrder {
+		if name == "searxng" {
+			t.Fatal("SearXNG must not enter fetch order")
+		}
+	}
+	cfg, err = Load(writeTemp(t, initTemplate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Providers.SearXNG.BaseURL != "" {
+		t.Fatal("must not default to a public instance")
+	}
+}
+
 func TestAnySearchConfig(t *testing.T) {
 	cfg, err := Load(writeTemp(t, `[providers.anysearch]
 key = "test-key"
@@ -44,7 +68,7 @@ base_url = "http://127.0.0.1:12345"
 	if cfg.Providers.Brave.Key != "test-key" || cfg.Providers.Brave.BaseURL != "http://127.0.0.1:12345" {
 		t.Fatalf("brave = %+v", cfg.Providers.Brave)
 	}
-	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave,anysearch" {
+	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave,anysearch,searxng" {
 		t.Errorf("search_order = %s", got)
 	}
 	for _, provider := range cfg.Defaults.FetchOrder {

@@ -19,12 +19,13 @@ import (
 	"github.com/RenaLio/srchq/internal/provider/deepseek"
 	"github.com/RenaLio/srchq/internal/provider/exa"
 	"github.com/RenaLio/srchq/internal/provider/keenable"
+	"github.com/RenaLio/srchq/internal/provider/searxng"
 	"github.com/RenaLio/srchq/internal/provider/tavily"
 	"github.com/RenaLio/srchq/internal/search"
 )
 
 // validSearchProvider lists the providers the search CLI can address.
-var validSearchProviders = map[string]bool{"tavily": true, "exa": true, "keenable": true, "brave": true, "deepseek": true, "anysearch": true}
+var validSearchProviders = map[string]bool{"tavily": true, "exa": true, "keenable": true, "brave": true, "deepseek": true, "anysearch": true, "searxng": true}
 
 func validSearchProvider(name string) bool { return validSearchProviders[name] }
 
@@ -112,7 +113,7 @@ func searchUsage(cmd *cobra.Command) error {
 func addSearchFlags(cmd *cobra.Command) {
 	flags := cmd.Flags()
 	flags.IntP("count", "n", 0, "results per provider (default: 10 or config)")
-	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable | brave | deepseek | anysearch")
+	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable | brave | deepseek | anysearch | searxng")
 	flags.String("lang", "", `filter results by language (e.g. "zh")`)
 	flags.String("after", "", "only results published after YYYY-MM-DD")
 	flags.String("before", "", "only results published before YYYY-MM-DD")
@@ -149,7 +150,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		return fmt.Errorf("--count must be between 1 and 20")
 	}
 	if providerName != "" && !validSearchProvider(providerName) {
-		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, brave, deepseek or anysearch)", providerName)
+		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, brave, deepseek, anysearch or searxng)", providerName)
 	}
 	if providerName != "" && aggSpec != "" {
 		return fmt.Errorf("-p and --aggregate are mutually exclusive")
@@ -244,7 +245,7 @@ func runSearch(cmd *cobra.Command, query string, cfg *config.Config) error {
 		filters = &search.Filters{Requested: requested, Resolved: resolved}
 	}
 
-	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg), newKeenable(cfg), newDeepSeek(cfg), newBrave(cfg), newAnySearch(cfg)})
+	eng := search.New([]search.Provider{newTavily(cfg), newExa(cfg), newKeenable(cfg), newDeepSeek(cfg), newBrave(cfg), newAnySearch(cfg), newSearXNG(cfg)})
 
 	searchTimeout, perr := time.ParseDuration(cfg.Engine.SearchTimeout)
 	if perr != nil {
@@ -338,6 +339,10 @@ func newKeenable(cfg *config.Config) *keenable.Provider {
 	p := keenable.New(keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key))
 	p.BaseURL = firstNonEmpty(cfg.Providers.Keenable.BaseURL, p.BaseURL)
 	return p
+}
+
+func newSearXNG(cfg *config.Config) *searxng.Provider {
+	return searxng.New(cfg.Providers.SearXNG.BaseURL)
 }
 
 func newAnySearch(cfg *config.Config) *anysearch.Provider {

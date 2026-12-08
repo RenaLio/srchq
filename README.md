@@ -9,7 +9,7 @@ credit checks, and an MCP server. Search and fetch work keyless out of the box.
 
 ## Features
 
-- **`search`** — web search across Tavily, Exa, Keenable, DeepSeek, Brave and AnySearch behind one
+- **`search`** — web search across Tavily, Exa, Keenable, DeepSeek, Brave, AnySearch and SearXNG behind one
   fallback chain, with language/date/site filters and multi-provider aggregate mode
 - **`fetch`** — read up to 10 URLs in one call: clean markdown/text per page,
   per-URL error attribution, a readability pipeline, and a local fetcher as the
@@ -34,6 +34,7 @@ Every result reports which provider answered and at what tier
 | DeepSeek | ✅ | ✅ | ❌ keyed-only | 5 CNY / 1000 successful requests |
 | Brave | ✅ | — | ❌ keyed-only | See [API plans](https://api-dashboard.search.brave.com/documentation/pricing) |
 | AnySearch | ✅ | ✅ | ✅ (20 calls/day/IP) | 1,000 calls/day with a free account |
+| SearXNG | ✅ | — | ✅ (configured instance) | Self-hosted; instance URL required |
 | Local | — | ✅ | — | free (runs on your machine) |
 
 Keyless channels work with zero configuration. DeepSeek and Brave require API keys;
@@ -101,6 +102,19 @@ srchq search "query" -p exa                              # pin one provider
 - Dates are exact `YYYY-MM-DD`; `--site`/`--exclude-site` are hard filters.
 - `--aggregate all|N|name,name` runs providers in parallel and returns
   per-provider sections (never merged).
+
+SearXNG is search-only and requires an instance with JSON output enabled:
+
+```toml
+[providers.searxng]
+base_url = "http://localhost:8080"
+```
+
+Use `srchq search "query" -p searxng --json`. No public instance is selected by
+default. Enable `search.formats: [html, json]` in the instance's `settings.yml`.
+The adapter reads the first result page and limits returned rows locally; exact
+date ranges are unsupported. Site filters are enforced locally, so fewer results
+may be returned. Language support depends on the configured upstream engines.
 
 ## fetch
 

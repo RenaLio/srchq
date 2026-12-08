@@ -67,7 +67,7 @@ func newRootCmd() *cobra.Command {
 		Long: `srchq is a web toolbox for AI agents: one binary, one config, one
 fallback chain for everything that touches the web.
 
-  search  web search via Tavily, Exa, Keenable, DeepSeek, Brave and AnySearch
+  search  web search via Tavily, Exa, Keenable, DeepSeek, Brave, AnySearch and SearXNG
           in a fallback chain
   fetch   clean page content via Tavily, Exa, Keenable, DeepSeek and AnySearch,
           plus a local readability fetcher as the last resort

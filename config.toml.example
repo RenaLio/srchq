@@ -56,6 +56,13 @@
 # supports_pdf = true
 #     默认：true（上游文档：PDFs 以 markdown 返回）
 
+[providers.searxng]
+# base_url = "http://localhost:8080"
+#     默认：无，必须指定自己的 SearXNG 实例（仅 search，不需要 API key）
+#     实例 settings.yml 需启用 search.formats: [html, json]；否则可能 403
+#     支持子路径部署，如 https://search.example.com/searxng
+#     无默认公共实例、无 URL 环境变量；未配置时不发请求
+
 [providers.anysearch]
 # key = "your-anysearch-key"
 #     默认：无（keyless 每 IP 每天 20 次，UTC 00:00 重置；5 QPS）
@@ -99,10 +106,10 @@
 # search_limit = 10
 #     默认：10（search 向每个 provider 请求的条数；flag -n 优先于这里；
 #     fetch 不用 limit——URL 个数即批量，长度由 --max-chars 控制）
-# search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch"]
-#     默认：["exa", "keenable", "tavily", "deepseek", "brave", "anysearch"]
+# search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"]
+#     默认：["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"]
 #     名单即搜索降级顺序；未知名字报错，未列出的 provider 追加在末尾
-#     可选：tavily | exa | keenable | deepseek | brave | anysearch
+#     可选：tavily | exa | keenable | deepseek | brave | anysearch | searxng
 #     deepseek/brave 仅 keyed；search 不受 max_try_fetch_providers 限制
 # fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "local"]
 #     默认：["exa", "keenable", "tavily", "deepseek", "anysearch", "local"]

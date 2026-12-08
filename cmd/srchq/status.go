@@ -78,6 +78,7 @@ func runStatus(cmd *cobra.Command, cfg *config.Config, configPath, configUsed st
 			anysearchStatus("fetch", keyOr(os.Getenv("ANYSEARCH_API_KEY"), cfg.Providers.AnySearch.Key)),
 			deepseekStatus("search", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
 			deepseekStatus("fetch", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
+			searxngStatus(cfg.Providers.SearXNG.BaseURL),
 			{Surface: "fetch", Name: "local", Mode: "local", Tier: "local"},
 		},
 		Defaults: statusDefaults{
@@ -166,6 +167,15 @@ func anysearchStatus(surface, key string) statusProvider {
 	return statusProvider{Surface: surface, Name: "anysearch", Mode: mode, Tier: mode, KeyFrom: keyFrom}
 }
 
+func searxngStatus(baseURL string) statusProvider {
+	p := statusProvider{Surface: "search", Name: "searxng", Mode: "not configured"}
+	if strings.TrimSpace(baseURL) != "" {
+		p.Mode = "keyless"
+		p.Tier = "keyless"
+	}
+	return p
+}
+
 func braveStatus(surface, key string) statusProvider {
 	mode, tier, keyFrom := "no key", "", ""
 	if strings.TrimSpace(key) != "" {
@@ -199,6 +209,8 @@ func writeStatusText(cmd *cobra.Command, out statusOutput) {
 			line += "  (key from " + p.KeyFrom + ")"
 		case p.Mode == "keyless":
 			line += "  (no key)"
+		case p.Mode == "not configured":
+			line += "  (base_url required)"
 		case p.Mode == "no key":
 			line += "  (key required)"
 		}
