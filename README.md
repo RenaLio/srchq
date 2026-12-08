@@ -9,7 +9,7 @@ credit checks, and an MCP server. Search and fetch work keyless out of the box.
 
 ## Features
 
-- **`search`** — web search across Tavily, Exa, Keenable, DeepSeek and Brave behind one
+- **`search`** — web search across Tavily, Exa, Keenable, DeepSeek, Brave and AnySearch behind one
   fallback chain, with language/date/site filters and multi-provider aggregate mode
 - **`fetch`** — read up to 10 URLs in one call: clean markdown/text per page,
   per-URL error attribution, a readability pipeline, and a local fetcher as the
@@ -33,6 +33,7 @@ Every result reports which provider answered and at what tier
 | Keenable | ✅ | ✅ | ✅ (per-IP pool) | 100k requests/month with key |
 | DeepSeek | ✅ | ✅ | ❌ keyed-only | 5 CNY / 1000 successful requests |
 | Brave | ✅ | — | ❌ keyed-only | See [API plans](https://api-dashboard.search.brave.com/documentation/pricing) |
+| AnySearch | ✅ | ✅ | ✅ (20 calls/day/IP) | 1,000 calls/day with a free account |
 | Local | — | ✅ | — | free (runs on your machine) |
 
 Keyless channels work with zero configuration. DeepSeek and Brave require API keys;
@@ -80,7 +81,7 @@ srchq status        # which providers are usable, and how
 Add keys to upgrade quota (env vars beat the config file):
 
 ```sh
-export TAVILY_API_KEY=tvly-xxx       # tavily / exa / keenable / deepseek / brave
+export TAVILY_API_KEY=tvly-xxx       # tavily / exa / keenable / deepseek / brave / anysearch
 srchq config init                    # or edit ~/.config/srchq/config.toml
 ```
 
@@ -110,6 +111,8 @@ srchq fetch https://example.com --max-chars 4000 -o .srchq/page.json
 
 - Up to 10 URLs per call; each input URL yields exactly one `Page`.
 - Failed URLs carry `ok: false` with an `error`; the rest still succeed.
+- AnySearch supports keyless fetch through a paced single-URL API, but not PDFs.
+  Its upstream content limit is 50,000 characters, even without `--max-chars`.
 - `-o` writes the full payload to disk (a `.gitignore` is dropped into newly
   created output directories).
 
@@ -142,7 +145,7 @@ claude mcp add srchq -- srchq mcp
 Config lives at `~/.config/srchq/config.toml` (see
 [config.toml.example](./config.toml.example) for every option with comments).
 API keys can come from env vars (`TAVILY_API_KEY`, `EXA_API_KEY`,
-`KEENABLE_API_KEY`, `DEEPSEEK_API_KEY`, `BRAVE_API_KEY`) which beat the config file; endpoint
+`KEENABLE_API_KEY`, `DEEPSEEK_API_KEY`, `BRAVE_API_KEY`, `ANYSEARCH_API_KEY`) which beat the config file; endpoint
 URLs live only in the config file. `srchq status` shows the effective modes
 without ever printing keys.
 

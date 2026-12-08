@@ -8,7 +8,7 @@ MCP server；search 和 fetch 均有 keyless 通道，开箱即用。
 
 ## 功能
 
-- **`search`** —— 在 Tavily、Exa、Keenable、DeepSeek、Brave 之间做回退链搜索，
+- **`search`** —— 在 Tavily、Exa、Keenable、DeepSeek、Brave、AnySearch 之间做回退链搜索，
   支持语言/日期/站点过滤器与多 provider 并行聚合模式
 - **`fetch`** —— 一次抓取最多 10 个 URL：每页干净的 markdown/文本、逐 URL
   错误归因、readability 主内容管线，local 直接抓取作为最终兜底
@@ -31,6 +31,7 @@ MCP server；search 和 fetch 均有 keyless 通道，开箱即用。
 | Keenable | ✅ | ✅ | ✅（per-IP 共享池） | 有 key 100k 请求/月 |
 | DeepSeek | ✅ | ✅ | ❌ 仅 keyed | 5 元 / 1000 次成功请求 |
 | Brave | ✅ | — | ❌ 仅 keyed | 见 [API 套餐](https://api-dashboard.search.brave.com/documentation/pricing) |
+| AnySearch | ✅ | ✅ | ✅（每 IP 每天 20 次） | 免费账号每天 1,000 次 |
 | Local | — | ✅ | — | 免费（跑在本机） |
 
 keyless 通道零配置可用；DeepSeek、Brave 必须配置 key，其余远程 provider 的 key 用于升级额度。
@@ -76,7 +77,7 @@ srchq status        # 哪些 provider 可用、以何种通道
 配 key 升级额度（环境变量优先于配置文件）：
 
 ```sh
-export TAVILY_API_KEY=tvly-xxx       # tavily / exa / keenable / deepseek / brave
+export TAVILY_API_KEY=tvly-xxx       # tavily / exa / keenable / deepseek / brave / anysearch
 srchq config init                    # 或直接编辑 ~/.config/srchq/config.toml
 ```
 
@@ -105,6 +106,8 @@ srchq fetch https://example.com --max-chars 4000 -o .srchq/page.json
 
 - 单次最多 10 个 URL；每个输入 URL 恰好返回一个 `Page`
 - 失败的 URL 带 `ok: false` 和 `error`，其余照常成功
+- AnySearch 支持 keyless fetch，由 provider 内限速池逐 URL 请求，不支持 PDF；
+  即使不设置 `--max-chars`，上游内容仍最多 50,000 字符
 - `-o` 把完整载荷落盘（新建输出目录时自动放一个 `.gitignore`）
 
 ## MCP server
@@ -135,7 +138,7 @@ claude mcp add srchq -- srchq mcp
 
 配置文件位于 `~/.config/srchq/config.toml`（每个选项的说明见
 [config.toml.example](./config.toml.example)）。API key 可来自环境变量
-（`TAVILY_API_KEY`、`EXA_API_KEY`、`KEENABLE_API_KEY`、`DEEPSEEK_API_KEY`、`BRAVE_API_KEY`），
+（`TAVILY_API_KEY`、`EXA_API_KEY`、`KEENABLE_API_KEY`、`DEEPSEEK_API_KEY`、`BRAVE_API_KEY`、`ANYSEARCH_API_KEY`），
 优先于配置文件；端点 URL 只在配置文件中设置。`srchq status` 查看生效通道，
 绝不打印 key。
 

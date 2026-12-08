@@ -70,8 +70,9 @@ func buildMCPServer(cfg *config.Config) *mcp.Server {
 	}, nil)
 
 	tv, ex, ke, ds := newTavily(cfg), newExa(cfg), newKeenable(cfg), newDeepSeek(cfg)
-	searchEng := search.New([]search.Provider{tv, ex, ke, ds, newBrave(cfg)})
-	fetchEng := fetch.New([]fetch.Provider{tv, ex, ke, ds, newLocal(cfg)})
+	as := newAnySearch(cfg)
+	searchEng := search.New([]search.Provider{tv, ex, ke, ds, newBrave(cfg), as})
+	fetchEng := fetch.New([]fetch.Provider{tv, ex, ke, ds, as, newLocal(cfg)})
 	fetchEng.MaxTryProviders = cfg.Engine.MaxTryFetchProviders
 
 	searchTimeout := engineTimeout(cfg.Engine.SearchTimeout)
@@ -79,7 +80,7 @@ func buildMCPServer(cfg *config.Config) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "srchq_web_search",
-		Description: "Web search across Tavily, Exa, Keenable, DeepSeek and Brave with a fallback chain. " +
+		Description: "Web search across Tavily, Exa, Keenable, DeepSeek, Brave and AnySearch with a fallback chain. " +
 			"Returns ranked results with title, url, snippet, date and the provider/tier that answered.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args webSearchArgs) (*mcp.CallToolResult, any, error) {
 		if strings.TrimSpace(args.Query) == "" {

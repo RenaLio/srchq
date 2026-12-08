@@ -42,12 +42,18 @@ type Config struct {
 }
 
 type Providers struct {
-	Tavily   TavilyConfig   `toml:"tavily"`
-	Exa      ExaConfig      `toml:"exa"`
-	Keenable KeenableConfig `toml:"keenable"`
-	DeepSeek DeepSeekConfig `toml:"deepseek"`
-	Brave    BraveConfig    `toml:"brave"`
-	Local    LocalConfig    `toml:"local"`
+	Tavily    TavilyConfig    `toml:"tavily"`
+	Exa       ExaConfig       `toml:"exa"`
+	Keenable  KeenableConfig  `toml:"keenable"`
+	DeepSeek  DeepSeekConfig  `toml:"deepseek"`
+	Brave     BraveConfig     `toml:"brave"`
+	AnySearch AnySearchConfig `toml:"anysearch"`
+	Local     LocalConfig     `toml:"local"`
+}
+
+type AnySearchConfig struct {
+	Key     string `toml:"key"`
+	BaseURL string `toml:"base_url"`
 }
 
 type BraveConfig struct {
@@ -142,8 +148,8 @@ func DefaultConfig() *Config {
 	cfg := &Config{
 		Defaults: Defaults{
 			SearchLimit: 10,
-			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave"},
-			FetchOrder:  []string{"exa", "keenable", "tavily", "deepseek", "local"},
+			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch"},
+			FetchOrder:  []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "local"},
 		},
 		Engine: Engine{
 			SearchTimeout:        "90s",
@@ -187,10 +193,10 @@ func (c *Config) fillDefaults() {
 		c.Defaults.SearchLimit = 10
 	}
 	if len(c.Defaults.SearchOrder) == 0 {
-		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave"}
+		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch"}
 	}
 	if len(c.Defaults.FetchOrder) == 0 {
-		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "deepseek", "local"}
+		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "local"}
 	}
 	if c.Engine.SearchTimeout == "" {
 		c.Engine.SearchTimeout = "90s"
@@ -244,6 +250,12 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 # base_url = "https://api.keenable.ai"
 # supports_pdf = true
 
+[providers.anysearch]
+# key = "your-anysearch-key"
+#     默认：无（匿名每 IP 每天 20 次，UTC 00:00 重置）；ANYSEARCH_API_KEY 优先
+# base_url = "https://api.anysearch.com"
+#     search/fetch 共用认证与端点，端点 URL 只从配置文件读取
+
 [providers.brave]
 # key = "BSA-xxx"
 #     申请：https://api-dashboard.search.brave.com/app/keys
@@ -266,8 +278,8 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 
 [defaults]
 search_limit = 10
-search_order = ["exa", "keenable", "tavily", "deepseek", "brave"]
-fetch_order = ["exa", "keenable", "tavily", "deepseek", "local"]
+search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch"]
+fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "local"]
 
 [engine]
 search_timeout = "90s"

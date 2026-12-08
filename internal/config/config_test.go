@@ -16,6 +16,22 @@ func writeTemp(t *testing.T, content string) string {
 	return p
 }
 
+func TestAnySearchConfig(t *testing.T) {
+	cfg, err := Load(writeTemp(t, `[providers.anysearch]
+key = "test-key"
+base_url = "http://127.0.0.1:12345"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Providers.AnySearch.Key != "test-key" || cfg.Providers.AnySearch.BaseURL != "http://127.0.0.1:12345" {
+		t.Fatalf("anysearch = %+v", cfg.Providers.AnySearch)
+	}
+	if got := strings.Join(cfg.Defaults.FetchOrder, ","); got != "exa,keenable,tavily,deepseek,anysearch,local" {
+		t.Errorf("fetch_order = %s", got)
+	}
+}
+
 func TestBraveConfigAndDefaults(t *testing.T) {
 	p := writeTemp(t, `[providers.brave]
 key = "test-key"
@@ -28,7 +44,7 @@ base_url = "http://127.0.0.1:12345"
 	if cfg.Providers.Brave.Key != "test-key" || cfg.Providers.Brave.BaseURL != "http://127.0.0.1:12345" {
 		t.Fatalf("brave = %+v", cfg.Providers.Brave)
 	}
-	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave" {
+	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave,anysearch" {
 		t.Errorf("search_order = %s", got)
 	}
 	for _, provider := range cfg.Defaults.FetchOrder {

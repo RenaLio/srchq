@@ -74,6 +74,8 @@ func runStatus(cmd *cobra.Command, cfg *config.Config, configPath, configUsed st
 			keenableStatus("search", keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key)),
 			keenableStatus("fetch", keyOr(os.Getenv("KEENABLE_API_KEY"), cfg.Providers.Keenable.Key)),
 			braveStatus("search", keyOr(os.Getenv("BRAVE_API_KEY"), cfg.Providers.Brave.Key)),
+			anysearchStatus("search", keyOr(os.Getenv("ANYSEARCH_API_KEY"), cfg.Providers.AnySearch.Key)),
+			anysearchStatus("fetch", keyOr(os.Getenv("ANYSEARCH_API_KEY"), cfg.Providers.AnySearch.Key)),
 			deepseekStatus("search", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
 			deepseekStatus("fetch", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
 			{Surface: "fetch", Name: "local", Mode: "local", Tier: "local"},
@@ -151,6 +153,17 @@ func deepseekStatus(surface, key string) statusProvider {
 		}
 	}
 	return statusProvider{Surface: surface, Name: "deepseek", Mode: mode, Tier: tier, KeyFrom: keyFrom}
+}
+
+func anysearchStatus(surface, key string) statusProvider {
+	mode, keyFrom := "keyless", ""
+	if strings.TrimSpace(key) != "" {
+		mode, keyFrom = "keyed", "config"
+		if os.Getenv("ANYSEARCH_API_KEY") != "" {
+			keyFrom = "env"
+		}
+	}
+	return statusProvider{Surface: surface, Name: "anysearch", Mode: mode, Tier: mode, KeyFrom: keyFrom}
 }
 
 func braveStatus(surface, key string) statusProvider {

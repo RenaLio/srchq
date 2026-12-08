@@ -22,7 +22,7 @@ const maxFetchURLs = 10
 func newFetchCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:        `fetch <url> [url...]`,
-		Short:      "Fetch clean page content by URL (tavily → exa → local fallback)",
+		Short:      "Fetch clean page content by URL via a provider fallback chain",
 		SuggestFor: []string{"extract"},
 		Example: `  srchq fetch https://hono.dev/docs/api/routing
   srchq fetch https://a.com https://b.com --json
@@ -38,7 +38,7 @@ func newFetchCmd() *cobra.Command {
 	}
 
 	flags := cmd.Flags()
-	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | local")
+	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable | deepseek | anysearch | local")
 	flags.Int("max-chars", 0, "truncate each page to N characters (default: no truncation)")
 	flags.Duration("timeout", 0, "overall timeout for the fetch (default: 90s or config)")
 	flags.String("ua", "", `user agent for the local provider: chrome | curl | srchq | <custom>`)
@@ -98,9 +98,9 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		return fmt.Errorf("--timeout must be positive (e.g. 30s, 2m)")
 	}
 	switch providerName {
-	case "", "tavily", "exa", "keenable", "deepseek", "local":
+	case "", "tavily", "exa", "keenable", "deepseek", "anysearch", "local":
 	default:
-		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, deepseek or local)", providerName)
+		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, deepseek, anysearch or local)", providerName)
 	}
 
 	loc := newLocal(cfg)
@@ -112,6 +112,7 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		newExa(cfg),
 		newKeenable(cfg),
 		newDeepSeek(cfg),
+		newAnySearch(cfg),
 		loc,
 	})
 	eng.MaxTryProviders = cfg.Engine.MaxTryFetchProviders
