@@ -86,10 +86,10 @@ func TestRunEndToEndJSON(t *testing.T) {
 	if resp.Query != "hono" || resp.Mode != "order" {
 		t.Errorf("unexpected response header: %+v", resp)
 	}
-	if len(resp.Providers) != 4 {
-		t.Fatalf("providers = %d, want 4 (chain order, tavily answers third)", len(resp.Providers))
+	if len(resp.Providers) != 3 {
+		t.Fatalf("providers = %d, want 3 attempted providers", len(resp.Providers))
 	}
-	for i, want := range []string{"exa", "keenable", "tavily", "deepseek"} {
+	for i, want := range []string{"exa", "keenable", "tavily"} {
 		if resp.Providers[i].Name != want {
 			t.Fatalf("provider %d = %s, want %s (chain order)", i, resp.Providers[i].Name, want)
 		}
@@ -102,9 +102,6 @@ func TestRunEndToEndJSON(t *testing.T) {
 		if len(pr.Results) != 0 {
 			t.Errorf("failed provider %s must not carry results", pr.Name)
 		}
-	}
-	if ds := resp.Providers[3]; ds.Attempted || ds.Error != "not configured" {
-		t.Errorf("keyless-only deepseek without a key must be skipped: %+v", ds)
 	}
 	if got := last.Results[0]; got.Title != "Hono" || got.Date != "2026-11-30T00:00:00Z" {
 		t.Errorf("unexpected result: %+v", got)

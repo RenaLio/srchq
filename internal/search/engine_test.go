@@ -52,7 +52,7 @@ func TestOrderFallsBackToSecondProvider(t *testing.T) {
 	}
 }
 
-func TestOrderSkipsUnconfiguredProvider(t *testing.T) {
+func TestOrderReportsUnconfiguredProviderBeforeFallback(t *testing.T) {
 	first := &fakeProvider{name: "tavily", configured: false}
 	second := &fakeProvider{name: "exa", configured: true, results: []Result{{Title: "ok"}}}
 	eng := New(providers(first, second))
@@ -61,15 +61,18 @@ func TestOrderSkipsUnconfiguredProvider(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resp.Providers[0].Attempted {
-		t.Errorf("unconfigured provider must not be attempted")
+	if len(resp.Providers) != 2 {
+		t.Fatalf("providers = %+v, want unconfigured tavily and successful exa", resp.Providers)
 	}
-	if !resp.Providers[1].OK {
-		t.Errorf("second provider should succeed")
+	if got := resp.Providers[0]; got.Name != "tavily" || got.Attempted || got.Error != "not configured" {
+		t.Errorf("tavily = %+v, want not configured", got)
+	}
+	if got := resp.Providers[1]; got.Name != "exa" || !got.OK {
+		t.Errorf("exa = %+v, want success", got)
 	}
 }
 
-func TestOrderMarksRemainingProvidersNotAttempted(t *testing.T) {
+func TestOrderOmitsRemainingProvidersNotAttempted(t *testing.T) {
 	first := &fakeProvider{name: "tavily", configured: true, results: []Result{{Title: "ok"}}}
 	second := &fakeProvider{name: "exa", configured: true}
 	eng := New(providers(first, second))
@@ -78,11 +81,8 @@ func TestOrderMarksRemainingProvidersNotAttempted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(resp.Providers) != 2 {
-		t.Fatalf("runs = %d, want 2", len(resp.Providers))
-	}
-	if resp.Providers[1].Attempted || resp.Providers[1].Error != "not attempted" {
-		t.Errorf("second run = %+v, want not attempted", resp.Providers[1])
+	if len(resp.Providers) != 1 || resp.Providers[0].Name != "tavily" {
+		t.Fatalf("providers = %+v, want only attempted tavily", resp.Providers)
 	}
 	if second.calls != 0 {
 		t.Errorf("second provider was called %d times, want 0", second.calls)
@@ -113,6 +113,18 @@ func TestAllFailed(t *testing.T) {
 	}
 }
 
+func TestSingleReportsUnconfiguredProvider(t *testing.T) {
+	eng := New(providers(&fakeProvider{name: "exa", configured: false}))
+
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "single", "exa", nil)
+	if !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("err = %v, want ErrNotConfigured", err)
+	}
+	if len(resp.Providers) != 1 || resp.Providers[0].Name != "exa" || resp.Providers[0].Attempted || resp.Providers[0].Error != "not configured" {
+		t.Fatalf("providers = %+v, want unconfigured exa", resp.Providers)
+	}
+}
+
 func TestSingleMode(t *testing.T) {
 	eng := New(providers(
 		&fakeProvider{name: "tavily", configured: true, results: []Result{{Title: "ok"}}},
@@ -125,6 +137,40 @@ func TestSingleMode(t *testing.T) {
 	}
 	if len(resp.Providers) != 1 || resp.Providers[0].Name != "exa" {
 		t.Fatalf("runs = %+v, want only exa", resp.Providers)
+	}
+}
+
+func TestAggregateReportsNamedUnconfiguredProvider(t *testing.T) {
+	first := &fakeProvider{name: "tavily", configured: false}
+	second := &fakeProvider{name: "exa", configured: true, results: []Result{{Title: "ok"}}}
+	eng := New(providers(first, second))
+
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "aggregate", "", []string{"tavily", "exa"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.Providers) != 2 {
+		t.Fatalf("providers = %+v, want named tavily and exa", resp.Providers)
+	}
+	if got := resp.Providers[0]; got.Name != "tavily" || got.Attempted || got.Error != "not configured" {
+		t.Errorf("tavily = %+v, want not configured", got)
+	}
+	if got := resp.Providers[1]; got.Name != "exa" || !got.OK {
+		t.Errorf("exa = %+v, want success", got)
+	}
+}
+
+func TestAggregateAllOmitsUnconfiguredProvider(t *testing.T) {
+	first := &fakeProvider{name: "tavily", configured: false}
+	second := &fakeProvider{name: "exa", configured: true, results: []Result{{Title: "ok"}}}
+	eng := New(providers(first, second))
+
+	resp, err := eng.Search(context.Background(), Request{Query: "q", Limit: 5}, "aggregate", "", nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.Providers) != 1 || resp.Providers[0].Name != "exa" {
+		t.Fatalf("providers = %+v, want only configured exa", resp.Providers)
 	}
 }
 
@@ -186,20 +232,17 @@ func TestOrderAppendsUnrankedProviders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(resp.Providers) != 3 {
-		t.Fatalf("runs = %d, want 3", len(resp.Providers))
+	if len(resp.Providers) != 2 {
+		t.Fatalf("runs = %d, want 2 attempted providers", len(resp.Providers))
 	}
-	if resp.Providers[0].OK || resp.Providers[0].Attempted != true {
+	if resp.Providers[0].OK || !resp.Providers[0].Attempted {
 		t.Errorf("ranked provider should be attempted first: %+v", resp.Providers[0])
 	}
-	if !resp.Providers[1].OK {
-		t.Errorf("unranked provider must stay reachable as fallback: %+v", resp.Providers[1])
+	if !resp.Providers[1].OK || resp.Providers[1].Name != "b" {
+		t.Errorf("unranked provider must answer as fallback: %+v", resp.Providers[1])
 	}
-	if resp.Providers[2].Attempted {
-		t.Errorf("third provider should not be attempted once b answers: %+v", resp.Providers[2])
-	}
-	if b.calls != 1 {
-		t.Errorf("unranked provider calls = %d, want 1", b.calls)
+	if b.calls != 1 || c.calls != 0 {
+		t.Errorf("fallback calls = %d/%d, want 1/0", b.calls, c.calls)
 	}
 }
 

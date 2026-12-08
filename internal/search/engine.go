@@ -82,10 +82,9 @@ func (e *Engine) Search(ctx context.Context, req Request, mode, only string, ord
 		attempted, okCount := 0, 0
 		for _, p := range providers {
 			if !p.Configured() {
-				resp.Providers = append(resp.Providers, ProviderRun{
-					Name:  p.Name(),
-					Error: "not configured",
-				})
+				if len(order) > 0 {
+					resp.Providers = append(resp.Providers, e.attempt(ctx, p, req))
+				}
 				continue
 			}
 			attempted++
@@ -105,28 +104,14 @@ func (e *Engine) Search(ctx context.Context, req Request, mode, only string, ord
 	}
 
 	attempted := 0
-	for i, p := range providers {
-		if !p.Configured() {
-			resp.Providers = append(resp.Providers, ProviderRun{
-				Name:  p.Name(),
-				Error: "not configured",
-			})
+	for _, p := range providers {
+		run := e.attempt(ctx, p, req)
+		resp.Providers = append(resp.Providers, run)
+		if !run.Attempted {
 			continue
 		}
 		attempted++
-		run := e.attempt(ctx, p, req)
-		resp.Providers = append(resp.Providers, run)
 		if run.OK {
-			for _, rest := range providers[i+1:] {
-				reason := "not attempted"
-				if !rest.Configured() {
-					reason = "not configured"
-				}
-				resp.Providers = append(resp.Providers, ProviderRun{
-					Name:  rest.Name(),
-					Error: reason,
-				})
-			}
 			return resp, nil
 		}
 	}
