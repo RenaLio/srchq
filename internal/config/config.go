@@ -49,7 +49,14 @@ type Providers struct {
 	Brave     BraveConfig     `toml:"brave"`
 	AnySearch AnySearchConfig `toml:"anysearch"`
 	SearXNG   SearXNGConfig   `toml:"searxng"`
+	Firecrawl FirecrawlConfig `toml:"firecrawl"`
 	Local     LocalConfig     `toml:"local"`
+}
+
+type FirecrawlConfig struct {
+	Key         string `toml:"key"`
+	BaseURL     string `toml:"base_url"`
+	SupportsPDF *bool  `toml:"supports_pdf"`
 }
 
 type SearXNGConfig struct {
@@ -153,8 +160,8 @@ func DefaultConfig() *Config {
 	cfg := &Config{
 		Defaults: Defaults{
 			SearchLimit: 10,
-			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"},
-			FetchOrder:  []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "local"},
+			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"},
+			FetchOrder:  []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"},
 		},
 		Engine: Engine{
 			SearchTimeout:        "90s",
@@ -198,10 +205,10 @@ func (c *Config) fillDefaults() {
 		c.Defaults.SearchLimit = 10
 	}
 	if len(c.Defaults.SearchOrder) == 0 {
-		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"}
+		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"}
 	}
 	if len(c.Defaults.FetchOrder) == 0 {
-		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "local"}
+		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"}
 	}
 	if c.Engine.SearchTimeout == "" {
 		c.Engine.SearchTimeout = "90s"
@@ -255,6 +262,13 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 # base_url = "https://api.keenable.ai"
 # supports_pdf = true
 
+[providers.firecrawl]
+# key = "fc-YOUR-API-KEY"
+#     默认：无（search/fetch 可用 keyless，有按 IP 的动态额度限制）
+#     FIRECRAWL_API_KEY 优先于此配置；usage 需要 key
+# base_url = "https://api.firecrawl.dev"
+# supports_pdf = true
+
 [providers.searxng]
 # base_url = "http://localhost:8080"
 #     默认：无，需配置启用 JSON 输出的 SearXNG 实例；仅用于 search
@@ -287,8 +301,8 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 
 [defaults]
 search_limit = 10
-search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"]
-fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "local"]
+search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"]
+fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"]
 
 [engine]
 search_timeout = "90s"

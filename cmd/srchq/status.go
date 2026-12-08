@@ -79,6 +79,8 @@ func runStatus(cmd *cobra.Command, cfg *config.Config, configPath, configUsed st
 			deepseekStatus("search", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
 			deepseekStatus("fetch", keyOr(os.Getenv("DEEPSEEK_API_KEY"), cfg.Providers.DeepSeek.Key)),
 			searxngStatus(cfg.Providers.SearXNG.BaseURL),
+			firecrawlStatus("search", keyOr(os.Getenv("FIRECRAWL_API_KEY"), cfg.Providers.Firecrawl.Key)),
+			firecrawlStatus("fetch", keyOr(os.Getenv("FIRECRAWL_API_KEY"), cfg.Providers.Firecrawl.Key)),
 			{Surface: "fetch", Name: "local", Mode: "local", Tier: "local"},
 		},
 		Defaults: statusDefaults{
@@ -165,6 +167,17 @@ func anysearchStatus(surface, key string) statusProvider {
 		}
 	}
 	return statusProvider{Surface: surface, Name: "anysearch", Mode: mode, Tier: mode, KeyFrom: keyFrom}
+}
+
+func firecrawlStatus(surface, key string) statusProvider {
+	mode, keyFrom := "keyless", ""
+	if strings.TrimSpace(key) != "" {
+		mode, keyFrom = "keyed", "config"
+		if os.Getenv("FIRECRAWL_API_KEY") != "" {
+			keyFrom = "env"
+		}
+	}
+	return statusProvider{Surface: surface, Name: "firecrawl", Mode: mode, Tier: mode, KeyFrom: keyFrom}
 }
 
 func searxngStatus(baseURL string) statusProvider {

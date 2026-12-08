@@ -56,6 +56,16 @@
 # supports_pdf = true
 #     默认：true（上游文档：PDFs 以 markdown 返回）
 
+[providers.firecrawl]
+# key = "fc-YOUR-API-KEY"
+#     默认：无，search/scrape 支持 keyless（按 IP 动态限制）；FIRECRAWL_API_KEY 优先
+#     usage 需要有效 key，查询 remainingCredits；不从 planCredits 推算已用额度
+# base_url = "https://api.firecrawl.dev"
+#     默认：https://api.firecrawl.dev；仅配置文件可覆盖端点
+# supports_pdf = true
+#     默认：true，使用上游默认 PDF 解析，按页计费；false 可禁用该路由
+#     search 不默认抓正文以避免额外费用，需要正文请使用 fetch
+
 [providers.searxng]
 # base_url = "http://localhost:8080"
 #     默认：无，必须指定自己的 SearXNG 实例（仅 search，不需要 API key）
@@ -106,14 +116,14 @@
 # search_limit = 10
 #     默认：10（search 向每个 provider 请求的条数；flag -n 优先于这里；
 #     fetch 不用 limit——URL 个数即批量，长度由 --max-chars 控制）
-# search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"]
-#     默认：["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng"]
+# search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"]
+#     默认：["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"]
 #     名单即搜索降级顺序；未知名字报错，未列出的 provider 追加在末尾
-#     可选：tavily | exa | keenable | deepseek | brave | anysearch | searxng
+#     可选：tavily | exa | keenable | deepseek | brave | anysearch | searxng | firecrawl
 #     deepseek/brave 仅 keyed；search 不受 max_try_fetch_providers 限制
-# fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "local"]
-#     默认：["exa", "keenable", "tavily", "deepseek", "anysearch", "local"]
-#     可选：tavily | exa | keenable | deepseek | anysearch | local（brave 不支持 fetch）
+# fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"]
+#     默认：["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"]
+#     可选：tavily | exa | keenable | deepseek | anysearch | firecrawl | local（brave 不支持 fetch）
 #     远程 provider 最多尝试 max_try_fetch_providers 家，local 不占名额
 #     tavily/exa/keenable 无 key 时走 keyless，local 是最终兜底
 
@@ -130,7 +140,7 @@
 
 # 环境变量（优先级高于本文件）：
 #   TAVILY_API_KEY / EXA_API_KEY / KEENABLE_API_KEY / DEEPSEEK_API_KEY / BRAVE_API_KEY
-#   ANYSEARCH_API_KEY
+#   ANYSEARCH_API_KEY / FIRECRAWL_API_KEY
 #                                       覆盖上面对应的 key
 #   SRCHQ_CONFIG                        覆盖本文件路径
 #   （端点 URL 无环境变量，一律走本文件的 base_url / mcp_url）

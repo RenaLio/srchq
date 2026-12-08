@@ -55,6 +55,7 @@ func usageProviders(cfg *config.Config) []usage.Provider {
 		newTavily(cfg),
 		newKeenable(cfg),
 		newDeepSeek(cfg),
+		newFirecrawl(cfg),
 	}
 }
 

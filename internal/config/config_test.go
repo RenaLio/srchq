@@ -16,6 +16,27 @@ func writeTemp(t *testing.T, content string) string {
 	return p
 }
 
+func TestFirecrawlConfig(t *testing.T) {
+	cfg, err := Load(writeTemp(t, `[providers.firecrawl]
+key = "test-key"
+base_url = "http://127.0.0.1:12345"
+supports_pdf = false
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Providers.Firecrawl.Key != "test-key" || cfg.Providers.Firecrawl.BaseURL != "http://127.0.0.1:12345" || cfg.Providers.Firecrawl.SupportsPDF == nil || *cfg.Providers.Firecrawl.SupportsPDF {
+		t.Fatalf("firecrawl=%+v", cfg.Providers.Firecrawl)
+	}
+	cfg, err = Load(writeTemp(t, initTemplate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Providers.Firecrawl.Key != "" {
+		t.Fatal("init must not write active credentials")
+	}
+}
+
 func TestSearXNGConfig(t *testing.T) {
 	cfg, err := Load(writeTemp(t, `[providers.searxng]
 base_url = "http://localhost:8080"
@@ -51,7 +72,7 @@ base_url = "http://127.0.0.1:12345"
 	if cfg.Providers.AnySearch.Key != "test-key" || cfg.Providers.AnySearch.BaseURL != "http://127.0.0.1:12345" {
 		t.Fatalf("anysearch = %+v", cfg.Providers.AnySearch)
 	}
-	if got := strings.Join(cfg.Defaults.FetchOrder, ","); got != "exa,keenable,tavily,deepseek,anysearch,local" {
+	if got := strings.Join(cfg.Defaults.FetchOrder, ","); got != "exa,keenable,tavily,deepseek,anysearch,firecrawl,local" {
 		t.Errorf("fetch_order = %s", got)
 	}
 }
@@ -68,7 +89,7 @@ base_url = "http://127.0.0.1:12345"
 	if cfg.Providers.Brave.Key != "test-key" || cfg.Providers.Brave.BaseURL != "http://127.0.0.1:12345" {
 		t.Fatalf("brave = %+v", cfg.Providers.Brave)
 	}
-	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave,anysearch,searxng" {
+	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave,anysearch,searxng,firecrawl" {
 		t.Errorf("search_order = %s", got)
 	}
 	for _, provider := range cfg.Defaults.FetchOrder {

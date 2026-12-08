@@ -1,15 +1,15 @@
 ---
 name: srchq
 description: |
-  Use this skill whenever a task needs the web: searching for information, checking current facts or news, scoping a search to a site or date range, or reading the full content of known URLs. Runs on the srchq CLI — seven search providers (Tavily, Exa, Keenable, DeepSeek, Brave, AnySearch, SearXNG) behind one fallback chain; search and fetch work keyless out of the box.
+  Use this skill whenever a task needs the web: searching for information, checking current facts or news, scoping a search to a site or date range, or reading the full content of known URLs. Runs on the srchq CLI — eight search providers (Tavily, Exa, Keenable, DeepSeek, Brave, AnySearch, SearXNG, Firecrawl) behind one fallback chain; search and fetch work keyless out of the box.
 allowed-tools: Bash(srchq *)
 ---
 
 # srchq — agent web toolbox
 
 One binary, two research surfaces, zero setup. `search` finds pages; `fetch` reads
-pages you already know. Seven search providers (Tavily, Exa, Keenable, DeepSeek,
-Brave, AnySearch, SearXNG) sit behind one fallback chain; Brave and SearXNG are search-only.
+pages you already know. Eight search providers (Tavily, Exa, Keenable, DeepSeek,
+Brave, AnySearch, SearXNG, Firecrawl) sit behind one fallback chain; Brave and SearXNG are search-only.
 A local readability fetcher is the last
 resort. Output is JSON-first: pass `--json` whenever you parse.
 
@@ -35,8 +35,11 @@ srchq search "query" -p tavily                           # pin one provider
 
 - `-n/--count` per provider, 1–20 (default 10). `--aggregate all|N|name,name` runs
   providers in parallel and returns per-provider sections (never merged).
-- `-p` pins one search provider: `tavily | exa | keenable | deepseek | brave | anysearch | searxng`.
-  Fetch uses `tavily | exa | keenable | deepseek | anysearch | local` (Brave and SearXNG are search-only).
+- `-p` pins one search provider: `tavily | exa | keenable | deepseek | brave | anysearch | searxng | firecrawl`.
+  Fetch uses `tavily | exa | keenable | deepseek | anysearch | firecrawl | local` (Brave and SearXNG are search-only).
+- Firecrawl supports keyless search/fetch with IP-based limits. Search does not
+  scrape every result by default; fetch returns Markdown and supports PDF parsing.
+  Search language is unsupported and reported as such.
 - SearXNG requires `[providers.searxng].base_url` and JSON output enabled on the
   instance. First page only; count is a local cap. Exact dates are unsupported,
   site filters run locally, and language support depends on upstream engines.
@@ -73,7 +76,7 @@ srchq fetch https://example.com --max-chars 4000 -o .srchq/page.json
 ```
 
 - Up to 10 URLs per call; each input URL yields exactly one `Page`.
-- `-p` pins one provider: `tavily | exa | keenable | deepseek | anysearch | local`.
+- `-p` pins one provider: `tavily | exa | keenable | deepseek | anysearch | firecrawl | local`.
 - AnySearch fetch has an upstream 50,000-character limit and does not support PDF;
   `format: text` is conservative because upstream supplies no format field.
 - Extract only the results worth reading — snippets answer most facts.
@@ -111,10 +114,10 @@ payload is still printed; check each Page's `ok`/`error` before retrying.
 
 ## Configuration
 
-Zero-config works: tavily, exa, keenable and anysearch answer keyless (free, rate-limited;
+Zero-config works: tavily, exa, keenable, anysearch and firecrawl answer keyless (free, rate-limited;
 AnySearch allows 20 calls/day/IP, resetting at 00:00 UTC;
 keenable shares a per-IP hourly pool). Keys upgrade quota — `TAVILY_API_KEY` /
-`EXA_API_KEY` / `KEENABLE_API_KEY` / `DEEPSEEK_API_KEY` / `BRAVE_API_KEY` / `ANYSEARCH_API_KEY` env vars beat the config
+`EXA_API_KEY` / `KEENABLE_API_KEY` / `DEEPSEEK_API_KEY` / `BRAVE_API_KEY` / `ANYSEARCH_API_KEY` / `FIRECRAWL_API_KEY` env vars beat the config
 file (`~/.config/srchq/config.toml`). DeepSeek and Brave require keys; without a key,
 no request is sent. Endpoint URLs live only in the config file (`base_url` /
 `mcp_url`) — there are no env overrides for them. `srchq status` shows the

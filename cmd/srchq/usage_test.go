@@ -141,8 +141,8 @@ base_url = "`+srv.URL+`"
 	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
 		t.Fatalf("decode: %v\n%s", err, stdout.String())
 	}
-	if len(report.Providers) != 7 {
-		t.Fatalf("providers = %d, want 7", len(report.Providers))
+	if len(report.Providers) != 8 {
+		t.Fatalf("providers = %d, want 8", len(report.Providers))
 	}
 	first := report.Providers[0]
 	if first.Provider != "tavily" || first.Snapshot == nil || first.Snapshot.Unit != "requests" {
@@ -158,17 +158,20 @@ base_url = "`+srv.URL+`"
 	if report.Providers[2].Provider != "deepseek" || report.Providers[2].Snapshot == nil || report.Providers[2].Snapshot.PlanName != "keyless" {
 		t.Errorf("deepseek = %+v, want keyless note snapshot", report.Providers[2])
 	}
-	if report.Providers[3].Provider != "exa" || report.Providers[3].Note == "" {
-		t.Errorf("exa = %+v, want unsupported note", report.Providers[3])
+	if report.Providers[3].Provider != "firecrawl" || report.Providers[3].Snapshot == nil || report.Providers[3].Snapshot.PlanName != "keyless" {
+		t.Errorf("firecrawl = %+v, want keyless snapshot", report.Providers[3])
 	}
-	if report.Providers[4].Provider != "brave" || report.Providers[4].Note == "" {
-		t.Errorf("brave = %+v, want unsupported note", report.Providers[4])
+	if report.Providers[4].Provider != "exa" || report.Providers[4].Note == "" {
+		t.Errorf("exa = %+v, want unsupported note", report.Providers[4])
 	}
-	if report.Providers[5].Provider != "anysearch" || report.Providers[5].Note == "" {
-		t.Errorf("anysearch = %+v, want unsupported note", report.Providers[5])
+	if report.Providers[5].Provider != "brave" || report.Providers[5].Note == "" {
+		t.Errorf("brave = %+v, want unsupported note", report.Providers[5])
 	}
-	if report.Providers[6].Provider != "searxng" || report.Providers[6].Note == "" {
-		t.Errorf("searxng = %+v, want unsupported note", report.Providers[6])
+	if report.Providers[6].Provider != "anysearch" || report.Providers[6].Note == "" {
+		t.Errorf("anysearch = %+v, want unsupported note", report.Providers[6])
+	}
+	if report.Providers[7].Provider != "searxng" || report.Providers[7].Note == "" {
+		t.Errorf("searxng = %+v, want unsupported note", report.Providers[7])
 	}
 }
 
@@ -187,7 +190,10 @@ base_url = "http://127.0.0.1:1"
 
 [providers.deepseek]
 base_url = "http://127.0.0.1:1"
+[providers.firecrawl]
+base_url = "http://127.0.0.1:1"
 `)
+	t.Setenv("FIRECRAWL_API_KEY", "bad")
 	t.Setenv("TAVILY_API_KEY", "bad")
 	t.Setenv("KEENABLE_API_KEY", "bad")
 	t.Setenv("DEEPSEEK_API_KEY", "bad")
