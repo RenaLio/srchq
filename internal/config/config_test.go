@@ -37,6 +37,20 @@ supports_pdf = false
 	}
 }
 
+func TestParallelConfig(t *testing.T) {
+	cfg, err := Load(writeTemp(t, `[providers.parallel]
+key = "parallel-key"
+base_url = "http://127.0.0.1:12345"
+supports_pdf = false
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Providers.Parallel.Key != "parallel-key" || cfg.Providers.Parallel.BaseURL != "http://127.0.0.1:12345" || cfg.Providers.Parallel.SupportsPDF == nil || *cfg.Providers.Parallel.SupportsPDF {
+		t.Fatalf("parallel=%+v", cfg.Providers.Parallel)
+	}
+}
+
 func TestSearXNGConfig(t *testing.T) {
 	cfg, err := Load(writeTemp(t, `[providers.searxng]
 base_url = "http://localhost:8080"
@@ -72,7 +86,7 @@ base_url = "http://127.0.0.1:12345"
 	if cfg.Providers.AnySearch.Key != "test-key" || cfg.Providers.AnySearch.BaseURL != "http://127.0.0.1:12345" {
 		t.Fatalf("anysearch = %+v", cfg.Providers.AnySearch)
 	}
-	if got := strings.Join(cfg.Defaults.FetchOrder, ","); got != "exa,keenable,tavily,deepseek,anysearch,firecrawl,local" {
+	if got := strings.Join(cfg.Defaults.FetchOrder, ","); got != "exa,keenable,tavily,deepseek,anysearch,firecrawl,parallel,local" {
 		t.Errorf("fetch_order = %s", got)
 	}
 }
@@ -89,7 +103,7 @@ base_url = "http://127.0.0.1:12345"
 	if cfg.Providers.Brave.Key != "test-key" || cfg.Providers.Brave.BaseURL != "http://127.0.0.1:12345" {
 		t.Fatalf("brave = %+v", cfg.Providers.Brave)
 	}
-	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave,anysearch,searxng,firecrawl" {
+	if got := strings.Join(cfg.Defaults.SearchOrder, ","); got != "exa,keenable,tavily,deepseek,brave,anysearch,searxng,firecrawl,parallel" {
 		t.Errorf("search_order = %s", got)
 	}
 	for _, provider := range cfg.Defaults.FetchOrder {

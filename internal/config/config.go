@@ -50,7 +50,14 @@ type Providers struct {
 	AnySearch AnySearchConfig `toml:"anysearch"`
 	SearXNG   SearXNGConfig   `toml:"searxng"`
 	Firecrawl FirecrawlConfig `toml:"firecrawl"`
+	Parallel  ParallelConfig  `toml:"parallel"`
 	Local     LocalConfig     `toml:"local"`
+}
+
+type ParallelConfig struct {
+	Key         string `toml:"key"`
+	BaseURL     string `toml:"base_url"`
+	SupportsPDF *bool  `toml:"supports_pdf"`
 }
 
 type FirecrawlConfig struct {
@@ -160,8 +167,8 @@ func DefaultConfig() *Config {
 	cfg := &Config{
 		Defaults: Defaults{
 			SearchLimit: 10,
-			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"},
-			FetchOrder:  []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"},
+			SearchOrder: []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl", "parallel"},
+			FetchOrder:  []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "parallel", "local"},
 		},
 		Engine: Engine{
 			SearchTimeout:        "90s",
@@ -205,10 +212,10 @@ func (c *Config) fillDefaults() {
 		c.Defaults.SearchLimit = 10
 	}
 	if len(c.Defaults.SearchOrder) == 0 {
-		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"}
+		c.Defaults.SearchOrder = []string{"exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl", "parallel"}
 	}
 	if len(c.Defaults.FetchOrder) == 0 {
-		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"}
+		c.Defaults.FetchOrder = []string{"exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "parallel", "local"}
 	}
 	if c.Engine.SearchTimeout == "" {
 		c.Engine.SearchTimeout = "90s"
@@ -262,6 +269,12 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 # base_url = "https://api.keenable.ai"
 # supports_pdf = true
 
+[providers.parallel]
+# key = "parallel-api-key"
+#     默认：无（Search/Extract 仅 keyed，需要 PARALLEL_API_KEY）；usage 需要独立 Account OAuth token
+# base_url = "https://api.parallel.ai"
+# supports_pdf = true
+
 [providers.firecrawl]
 # key = "fc-YOUR-API-KEY"
 #     默认：无（search/fetch 可用 keyless，有按 IP 的动态额度限制）
@@ -301,8 +314,8 @@ const initTemplate = `# srchq configuration. Docs: srchq config path, then edit 
 
 [defaults]
 search_limit = 10
-search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"]
-fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"]
+search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl", "parallel"]
+fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "parallel", "local"]
 
 [engine]
 search_timeout = "90s"

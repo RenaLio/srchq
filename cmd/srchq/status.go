@@ -81,6 +81,8 @@ func runStatus(cmd *cobra.Command, cfg *config.Config, configPath, configUsed st
 			searxngStatus(cfg.Providers.SearXNG.BaseURL),
 			firecrawlStatus("search", keyOr(os.Getenv("FIRECRAWL_API_KEY"), cfg.Providers.Firecrawl.Key)),
 			firecrawlStatus("fetch", keyOr(os.Getenv("FIRECRAWL_API_KEY"), cfg.Providers.Firecrawl.Key)),
+			parallelStatus("search", keyOr(os.Getenv("PARALLEL_API_KEY"), cfg.Providers.Parallel.Key)),
+			parallelStatus("fetch", keyOr(os.Getenv("PARALLEL_API_KEY"), cfg.Providers.Parallel.Key)),
 			{Surface: "fetch", Name: "local", Mode: "local", Tier: "local"},
 		},
 		Defaults: statusDefaults{
@@ -167,6 +169,17 @@ func anysearchStatus(surface, key string) statusProvider {
 		}
 	}
 	return statusProvider{Surface: surface, Name: "anysearch", Mode: mode, Tier: mode, KeyFrom: keyFrom}
+}
+
+func parallelStatus(surface, key string) statusProvider {
+	mode, tier, keyFrom := "no key", "", ""
+	if strings.TrimSpace(key) != "" {
+		mode, tier, keyFrom = "keyed", "keyed", "config"
+		if os.Getenv("PARALLEL_API_KEY") != "" {
+			keyFrom = "env"
+		}
+	}
+	return statusProvider{Surface: surface, Name: "parallel", Mode: mode, Tier: tier, KeyFrom: keyFrom}
 }
 
 func firecrawlStatus(surface, key string) statusProvider {

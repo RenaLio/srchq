@@ -116,14 +116,14 @@
 # search_limit = 10
 #     默认：10（search 向每个 provider 请求的条数；flag -n 优先于这里；
 #     fetch 不用 limit——URL 个数即批量，长度由 --max-chars 控制）
-# search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"]
-#     默认：["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl"]
+# search_order = ["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl", "parallel"]
+#     默认：["exa", "keenable", "tavily", "deepseek", "brave", "anysearch", "searxng", "firecrawl", "parallel"]
 #     名单即搜索降级顺序；未知名字报错，未列出的 provider 追加在末尾
-#     可选：tavily | exa | keenable | deepseek | brave | anysearch | searxng | firecrawl
-#     deepseek/brave 仅 keyed；search 不受 max_try_fetch_providers 限制
-# fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"]
-#     默认：["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "local"]
-#     可选：tavily | exa | keenable | deepseek | anysearch | firecrawl | local（brave 不支持 fetch）
+#     可选：tavily | exa | keenable | deepseek | brave | anysearch | searxng | firecrawl | parallel
+#     deepseek/brave/parallel 仅 keyed；search 不受 max_try_fetch_providers 限制
+# fetch_order = ["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "parallel", "local"]
+#     默认：["exa", "keenable", "tavily", "deepseek", "anysearch", "firecrawl", "parallel", "local"]
+#     可选：tavily | exa | keenable | deepseek | anysearch | firecrawl | parallel | local（brave/searxng 不支持 fetch）
 #     远程 provider 最多尝试 max_try_fetch_providers 家，local 不占名额
 #     tavily/exa/keenable 无 key 时走 keyless，local 是最终兜底
 
@@ -140,7 +140,15 @@
 
 # 环境变量（优先级高于本文件）：
 #   TAVILY_API_KEY / EXA_API_KEY / KEENABLE_API_KEY / DEEPSEEK_API_KEY / BRAVE_API_KEY
-#   ANYSEARCH_API_KEY / FIRECRAWL_API_KEY
+#   ANYSEARCH_API_KEY / FIRECRAWL_API_KEY / PARALLEL_API_KEY
 #                                       覆盖上面对应的 key
 #   SRCHQ_CONFIG                        覆盖本文件路径
 #   （端点 URL 无环境变量，一律走本文件的 base_url / mcp_url）
+
+[providers.parallel]
+# key = "parallel-api-key"
+#     默认：无（Search/Extract 仅 keyed，需要 PARALLEL_API_KEY）
+#     余额 API 需独立 Account OAuth token，不能复用此 key
+# base_url = "https://api.parallel.ai"
+# supports_pdf = true
+#     默认：true；Parallel Extract 支持 PDF 的 Markdown 提取

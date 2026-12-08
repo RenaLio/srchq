@@ -38,7 +38,7 @@ func newFetchCmd() *cobra.Command {
 	}
 
 	flags := cmd.Flags()
-	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable | deepseek | anysearch | firecrawl | local")
+	flags.StringP("provider", "p", "", "use only one provider: tavily | exa | keenable | deepseek | anysearch | firecrawl | parallel | local")
 	flags.Int("max-chars", 0, "truncate each page to N characters (default: no truncation)")
 	flags.Duration("timeout", 0, "overall timeout for the fetch (default: 90s or config)")
 	flags.String("ua", "", `user agent for the local provider: chrome | curl | srchq | <custom>`)
@@ -98,9 +98,9 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		return fmt.Errorf("--timeout must be positive (e.g. 30s, 2m)")
 	}
 	switch providerName {
-	case "", "tavily", "exa", "keenable", "deepseek", "anysearch", "firecrawl", "local":
+	case "", "tavily", "exa", "keenable", "deepseek", "anysearch", "firecrawl", "parallel", "local":
 	default:
-		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, deepseek, anysearch, firecrawl or local)", providerName)
+		return fmt.Errorf("unknown provider %q (want tavily, exa, keenable, deepseek, anysearch, firecrawl, parallel or local)", providerName)
 	}
 
 	loc := newLocal(cfg)
@@ -114,6 +114,7 @@ func runFetch(cmd *cobra.Command, args []string, cfg *config.Config) error {
 		newDeepSeek(cfg),
 		newAnySearch(cfg),
 		newFirecrawl(cfg),
+		newParallel(cfg),
 		loc,
 	})
 	eng.MaxTryProviders = cfg.Engine.MaxTryFetchProviders

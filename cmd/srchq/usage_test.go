@@ -141,8 +141,8 @@ base_url = "`+srv.URL+`"
 	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
 		t.Fatalf("decode: %v\n%s", err, stdout.String())
 	}
-	if len(report.Providers) != 8 {
-		t.Fatalf("providers = %d, want 8", len(report.Providers))
+	if len(report.Providers) != 9 {
+		t.Fatalf("providers = %d, want 9", len(report.Providers))
 	}
 	first := report.Providers[0]
 	if first.Provider != "tavily" || first.Snapshot == nil || first.Snapshot.Unit != "requests" {
@@ -170,8 +170,11 @@ base_url = "`+srv.URL+`"
 	if report.Providers[6].Provider != "anysearch" || report.Providers[6].Note == "" {
 		t.Errorf("anysearch = %+v, want unsupported note", report.Providers[6])
 	}
-	if report.Providers[7].Provider != "searxng" || report.Providers[7].Note == "" {
-		t.Errorf("searxng = %+v, want unsupported note", report.Providers[7])
+	if report.Providers[7].Provider != "parallel" || report.Providers[7].Note == "" {
+		t.Errorf("parallel = %+v, want unsupported note", report.Providers[7])
+	}
+	if report.Providers[8].Provider != "searxng" || report.Providers[8].Note == "" {
+		t.Errorf("searxng = %+v, want unsupported note", report.Providers[8])
 	}
 }
 

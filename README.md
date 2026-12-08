@@ -9,7 +9,7 @@ credit checks, and an MCP server. Search and fetch work keyless out of the box.
 
 ## Features
 
-- **`search`** — web search across Tavily, Exa, Keenable, DeepSeek, Brave, AnySearch, SearXNG and Firecrawl behind one
+- **`search`** — web search across Tavily, Exa, Keenable, DeepSeek, Brave, AnySearch, SearXNG, Firecrawl and Parallel behind one
   fallback chain, with language/date/site filters and multi-provider aggregate mode
 - **`fetch`** — read up to 10 URLs in one call: clean markdown/text per page,
   per-URL error attribution, a readability pipeline, and a local fetcher as the
@@ -35,10 +35,11 @@ Every result reports which provider answered and at what tier
 | Brave | ✅ | — | ❌ keyed-only | See [API plans](https://api-dashboard.search.brave.com/documentation/pricing) |
 | AnySearch | ✅ | ✅ | ✅ (20 calls/day/IP) | 1,000 calls/day with a free account |
 | Firecrawl | ✅ | ✅ | ✅ (IP-limited) | See [rate limits](https://docs.firecrawl.dev/rate-limits) |
+| Parallel | ✅ | ✅ | ❌ keyed-only | Search/Extract API key required |
 | SearXNG | ✅ | — | ✅ (configured instance) | Self-hosted; instance URL required |
 | Local | — | ✅ | — | free (runs on your machine) |
 
-Keyless channels work with zero configuration. DeepSeek and Brave require API keys;
+Keyless channels work with zero configuration. DeepSeek, Brave and Parallel require API keys;
 keys upgrade quota for the other remote providers.
 
 ## Install
@@ -160,7 +161,7 @@ claude mcp add srchq -- srchq mcp
 Config lives at `~/.config/srchq/config.toml` (see
 [config.toml.example](./config.toml.example) for every option with comments).
 API keys can come from env vars (`TAVILY_API_KEY`, `EXA_API_KEY`,
-`KEENABLE_API_KEY`, `DEEPSEEK_API_KEY`, `BRAVE_API_KEY`, `ANYSEARCH_API_KEY`, `FIRECRAWL_API_KEY`) which beat the config file; endpoint
+`KEENABLE_API_KEY`, `DEEPSEEK_API_KEY`, `BRAVE_API_KEY`, `ANYSEARCH_API_KEY`, `FIRECRAWL_API_KEY`, `PARALLEL_API_KEY`) which beat the config file; endpoint
 URLs live only in the config file. `srchq status` shows the effective modes
 without ever printing keys.
 

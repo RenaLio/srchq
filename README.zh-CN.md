@@ -8,7 +8,7 @@ MCP server；search 和 fetch 均有 keyless 通道，开箱即用。
 
 ## 功能
 
-- **`search`** —— 在 Tavily、Exa、Keenable、DeepSeek、Brave、AnySearch、SearXNG、Firecrawl 之间做回退链搜索，
+- **`search`** —— 在 Tavily、Exa、Keenable、DeepSeek、Brave、AnySearch、SearXNG、Firecrawl、Parallel 之间做回退链搜索，
   支持语言/日期/站点过滤器与多 provider 并行聚合模式
 - **`fetch`** —— 一次抓取最多 10 个 URL：每页干净的 markdown/文本、逐 URL
   错误归因、readability 主内容管线，local 直接抓取作为最终兜底
@@ -33,10 +33,11 @@ MCP server；search 和 fetch 均有 keyless 通道，开箱即用。
 | Brave | ✅ | — | ❌ 仅 keyed | 见 [API 套餐](https://api-dashboard.search.brave.com/documentation/pricing) |
 | AnySearch | ✅ | ✅ | ✅（每 IP 每天 20 次） | 免费账号每天 1,000 次 |
 | Firecrawl | ✅ | ✅ | ✅（按 IP 限流） | 见[官方限制](https://docs.firecrawl.dev/rate-limits) |
+| Parallel | ✅ | ✅ | ❌ 仅 keyed | Search/Extract 需要 API key |
 | SearXNG | ✅ | — | ✅（配置实例后） | 自托管；需指定实例地址 |
 | Local | — | ✅ | — | 免费（跑在本机） |
 
-keyless 通道零配置可用；DeepSeek、Brave 必须配置 key，其余远程 provider 的 key 用于升级额度。
+keyless 通道零配置可用；DeepSeek、Brave、Parallel 必须配置 key，其余远程 provider 的 key 用于升级额度。
 
 ## 安装
 
@@ -152,7 +153,7 @@ claude mcp add srchq -- srchq mcp
 
 配置文件位于 `~/.config/srchq/config.toml`（每个选项的说明见
 [config.toml.example](./config.toml.example)）。API key 可来自环境变量
-（`TAVILY_API_KEY`、`EXA_API_KEY`、`KEENABLE_API_KEY`、`DEEPSEEK_API_KEY`、`BRAVE_API_KEY`、`ANYSEARCH_API_KEY`、`FIRECRAWL_API_KEY`），
+（`TAVILY_API_KEY`、`EXA_API_KEY`、`KEENABLE_API_KEY`、`DEEPSEEK_API_KEY`、`BRAVE_API_KEY`、`ANYSEARCH_API_KEY`、`FIRECRAWL_API_KEY`、`PARALLEL_API_KEY`），
 优先于配置文件；端点 URL 只在配置文件中设置。`srchq status` 查看生效通道，
 绝不打印 key。
 

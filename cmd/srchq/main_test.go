@@ -33,7 +33,7 @@ mcp_url = "http://127.0.0.1:1"
 
 func TestMain(m *testing.M) {
 	for _, key := range []string{
-		"TAVILY_API_KEY", "EXA_API_KEY", "KEENABLE_API_KEY", "DEEPSEEK_API_KEY", "BRAVE_API_KEY", "ANYSEARCH_API_KEY", "FIRECRAWL_API_KEY", "SRCHQ_CONFIG",
+		"TAVILY_API_KEY", "EXA_API_KEY", "KEENABLE_API_KEY", "DEEPSEEK_API_KEY", "BRAVE_API_KEY", "ANYSEARCH_API_KEY", "FIRECRAWL_API_KEY", "PARALLEL_API_KEY", "SRCHQ_CONFIG",
 	} {
 		if err := os.Unsetenv(key); err != nil {
 			fmt.Fprintln(os.Stderr, err)
